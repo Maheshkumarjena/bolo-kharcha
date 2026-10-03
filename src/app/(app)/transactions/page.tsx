@@ -1,0 +1,326 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { Button } from '@/components/ui/button';
+import { TransactionItem } from '@/components/transactions/TransactionItem';
+import { TransactionFilterBar } from '@/components/transactions/TransactionFilterBar';
+import { TransactionDialog } from '@/components/transactions/TransactionDialog';
+import { Toast } from '@/components/ui/toast';
+import { Plus, ReceiptText, ChevronLeft, ChevronRight, Loader2, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { formatINR } from '@/lib/money';
+
+export default function TransactionsPage() {
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [rawCategories, setRawCategories] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Filter state
+  const [search, setSearch] = useState('');
+  const [type, setType] = useState('');
+  const [payment, setPayment] = useState('');
+  const [category, setCategory] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
+
+  // Dialog & Toast state
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<any | null>(null);
+  const [toast, setToast] = useState<{ message: string; lastDeletedId?: string } | null>(null);
+
+  // Fetch Categories
+  useEffect(() => {
+    async function fetchCategories() {
+      try {
+        const res = await fetch('/api/categories');
+        const data = await res.json();
+        if (data.data) {
+          setCategories(data.data);
+          setRawCategories(data.raw || []);
+        }
+      } catch (err) {
+        console.error('Failed to load categories', err);
+      }
+    }
+    fetchCategories();
+  }, []);
+
+  // Fetch Transactions
+  const fetchTransactions = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (search) params.set('q', search);
+      if (type) params.set('type', type);
+      if (payment) params.set('payment', payment);
+      if (category) params.set('category', category);
+      if (fromDate) params.set('from', fromDate);
+      if (toDate) params.set('to', toDate);
+      params.set('page', String(page));
+      params.set('limit', '20');
+
+      const res = await fetch(`/api/transactions?${params.toString()}`);
+      const json = await res.json();
+      if (json.data) {
+        setTransactions(json.data);
+        if (json.pagination) {
+          setPagination(json.pagination);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load transactions', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, type, payment, category, fromDate, toDate, page]);
+
+  useEffect(() => {
+    fetchTransactions();
+  }, [fetchTransactions]);
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setType('');
+    setPayment('');
+    setCategory('');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
+  };
+
+  const handleSaveTransaction = async (data: any) => {
+    if (editingTransaction) {
+      const res = await fetch(`/api/transactions/${editingTransaction.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update transaction');
+    } else {
+      const res = await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create transaction');
+    }
+    fetchTransactions();
+  };
+
+  const handleDeleteTransaction = async (id: string) => {
+    try {
+      const res = await fetch(`/api/transactions/${id}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setToast({
+          message: 'Transaction deleted',
+          lastDeletedId: id,
+        });
+        fetchTransactions();
+      }
+    } catch (err) {
+      console.error('Failed to delete transaction', err);
+    }
+  };
+
+  const handleRestoreTransaction = async (id: string) => {
+    try {
+      const res = await fetch(`/api/transactions/${id}/restore`, {
+        method: 'POST',
+      });
+      if (res.ok) {
+        setToast({ message: 'Transaction restored' });
+        fetchTransactions();
+      }
+    } catch (err) {
+      console.error('Failed to restore transaction', err);
+    }
+  };
+
+  // Calculate quick totals for current list view
+  const totalExpense = transactions
+    .filter((t) => t.type === 'expense')
+    .reduce((acc, t) => acc + Number(t.amount), 0);
+
+  const totalIncome = transactions
+    .filter((t) => t.type === 'income')
+    .reduce((acc, t) => acc + Number(t.amount), 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Top Header & Actions */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+            <ReceiptText className="h-6 w-6 text-brand-400" /> Expense History
+          </h1>
+          <p className="text-sm text-slate-400">
+            View, search, and manage all your voice and manual entries
+          </p>
+        </div>
+
+        <Button
+          onClick={() => {
+            setEditingTransaction(null);
+            setIsDialogOpen(true);
+          }}
+          className="flex items-center gap-2 shadow-lg shadow-brand-500/20"
+        >
+          <Plus className="h-4 w-4" /> Add Expense
+        </Button>
+      </div>
+
+      {/* Filter Bar */}
+      <TransactionFilterBar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        type={type}
+        onTypeChange={(val) => {
+          setType(val);
+          setPage(1);
+        }}
+        payment={payment}
+        onPaymentChange={(val) => {
+          setPayment(val);
+          setPage(1);
+        }}
+        category={category}
+        onCategoryChange={(val) => {
+          setCategory(val);
+          setPage(1);
+        }}
+        categories={rawCategories.filter((c) => !c.parent_id)}
+        fromDate={fromDate}
+        onFromDateChange={(val) => {
+          setFromDate(val);
+          setPage(1);
+        }}
+        toDate={toDate}
+        onToDateChange={(val) => {
+          setToDate(val);
+          setPage(1);
+        }}
+        onReset={handleResetFilters}
+      />
+
+      {/* Page Total Summary Bar */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="p-3.5 rounded-xl border border-red-500/20 bg-red-500/5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ArrowUpRight className="h-4 w-4 text-red-400" />
+            <span className="text-xs font-semibold text-red-300">Page Expense Total</span>
+          </div>
+          <span className="font-extrabold text-sm text-red-400">-{formatINR(totalExpense)}</span>
+        </div>
+
+        <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ArrowDownLeft className="h-4 w-4 text-emerald-400" />
+            <span className="text-xs font-semibold text-emerald-300">Page Income Total</span>
+          </div>
+          <span className="font-extrabold text-sm text-emerald-400">+{formatINR(totalIncome)}</span>
+        </div>
+      </div>
+
+      {/* Transactions List */}
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center space-y-3 text-slate-500">
+          <Loader2 className="h-8 w-8 animate-spin text-brand-500" />
+          <span className="text-sm font-medium">Loading transactions...</span>
+        </div>
+      ) : transactions.length === 0 ? (
+        <div className="py-16 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-900/30 space-y-3">
+          <ReceiptText className="h-10 w-10 text-slate-600 mx-auto" />
+          <div className="space-y-1">
+            <p className="text-base font-bold text-slate-300">No transactions found</p>
+            <p className="text-xs text-slate-500">
+              Try adjusting your filters or record an expense using the Voice Mic on Home.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setEditingTransaction(null);
+              setIsDialogOpen(true);
+            }}
+          >
+            Add Manual Expense
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {transactions.map((tx) => (
+            <TransactionItem
+              key={tx.id}
+              transaction={tx}
+              onEdit={(t) => {
+                setEditingTransaction(t);
+                setIsDialogOpen(true);
+              }}
+              onDelete={handleDeleteTransaction}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Pagination Controls */}
+      {pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between pt-4 border-t border-slate-800 text-xs text-slate-400">
+          <span>
+            Showing page {pagination.page} of {pagination.totalPages} ({pagination.total} entries)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+            >
+              <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= pagination.totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Transaction Dialog */}
+      <TransactionDialog
+        isOpen={isDialogOpen}
+        onClose={() => setIsDialogOpen(false)}
+        onSave={handleSaveTransaction}
+        categories={categories}
+        initialData={editingTransaction}
+      />
+
+      {/* Undo Toast */}
+      {toast && (
+        <Toast
+          message={toast.message}
+          onUndo={
+            toast.lastDeletedId
+              ? () => {
+                  handleRestoreTransaction(toast.lastDeletedId!);
+                  setToast(null);
+                }
+              : undefined
+          }
+          onClose={() => setToast(null)}
+        />
+      )}
+    </div>
+  );
+}
