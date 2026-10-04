@@ -41,8 +41,10 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      let mimeType = 'audio/webm;codecs=opus';
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
+      let mimeType = 'audio/webm';
+      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+        mimeType = 'audio/webm;codecs=opus';
+      } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
         mimeType = 'audio/mp4';
       }
 
@@ -50,7 +52,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
+        if (event.data && event.data.size > 0) {
           audioChunksRef.current.push(event.data);
         }
       };
@@ -59,8 +61,8 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
         stream.getTracks().forEach((track) => track.stop());
         const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
 
-        if (audioBlob.size < 2000) {
-          setErrorMsg('Recording was too short. Hold the mic button while speaking.');
+        if (audioBlob.size < 3000) {
+          setErrorMsg('Recording was too short. Please hold the mic button while speaking.');
           setStatusText('Hold or tap to speak');
           return;
         }
@@ -69,8 +71,9 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
         setStatusText('Transcribing audio...');
 
         try {
+          const ext = mimeType.includes('mp4') ? 'm4a' : 'webm';
           const formData = new FormData();
-          formData.append('file', audioBlob, 'speech.webm');
+          formData.append('file', audioBlob, `speech.${ext}`);
 
           const res = await fetch('/api/voice/transcribe', {
             method: 'POST',

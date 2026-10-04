@@ -56,13 +56,14 @@ export async function POST(request: NextRequest) {
   const todayIST = getTodayIST();
   const weekdayIST = getWeekdayIST();
 
-  const llm = getLlm();
+  const primaryLlm = getLlm();
+  let activeLlm = primaryLlm;
   let rawParsed: any;
   let parseMs = 0;
   let status: 'ok' | 'invalid_output' | 'error' | 'needs_clarification' = 'ok';
 
   try {
-    const result = await llm.parseExpenses({
+    const result = await activeLlm.parseExpenses({
       transcript,
       categoriesFormatted: formattedCategoryLines,
       allowedCategories: categories,
@@ -71,14 +72,45 @@ export async function POST(request: NextRequest) {
     });
     rawParsed = result.parsed;
     parseMs = result.ms;
+  } catch (primaryErr: any) {
+    console.warn(`Primary LLM provider (${activeLlm.name}) failed:`, primaryErr?.message);
 
-    if (rawParsed.needs_clarification && rawParsed.items.length === 0) {
-      status = 'needs_clarification';
+    // Attempt fallback to OpenAI or Groq
+    let fallbackLlm: any = null;
+    if (activeLlm.name !== 'openai' && process.env.OPENAI_API_KEY) {
+      const { OpenAiLlmProvider } = await import('@/lib/ai/providers/openai-llm');
+      fallbackLlm = new OpenAiLlmProvider();
+    } else if (activeLlm.name !== 'groq' && process.env.GROQ_API_KEY) {
+      const { GroqLlmProvider } = await import('@/lib/ai/providers/groq-llm');
+      fallbackLlm = new GroqLlmProvider();
     }
-  } catch (err: any) {
-    console.error('LLM Parsing error:', err);
-    status = 'error';
-    rawParsed = { items: [], needs_clarification: 'Nahi samajh aaya, dubara boliye ya edit kijiye.' };
+
+    if (fallbackLlm) {
+      try {
+        console.warn(`Attempting fallback LLM provider (${fallbackLlm.name})...`);
+        const fbResult = await fallbackLlm.parseExpenses({
+          transcript,
+          categoriesFormatted: formattedCategoryLines,
+          allowedCategories: categories,
+          todayIST,
+          weekdayIST,
+        });
+        rawParsed = fbResult.parsed;
+        parseMs = fbResult.ms;
+        activeLlm = fallbackLlm;
+      } catch (fallbackErr: any) {
+        console.error('Fallback LLM parsing error:', fallbackErr);
+        status = 'error';
+        rawParsed = { items: [], needs_clarification: 'Nahi samajh aaya, dubara boliye ya edit kijiye.' };
+      }
+    } else {
+      status = 'error';
+      rawParsed = { items: [], needs_clarification: 'Nahi samajh aaya, dubara boliye ya edit kijiye.' };
+    }
+  }
+
+  if (rawParsed?.needs_clarification && rawParsed?.items?.length === 0) {
+    status = 'needs_clarification';
   }
 
   // 3. Apply post-processor
@@ -121,8 +153,8 @@ export async function POST(request: NextRequest) {
       transcript,
       parsed: processed,
       stt_provider: body.stt_provider || 'groq',
-      llm_provider: llm.name,
-      llm_model: llm.model,
+      llm_provider: activeLlm.name,
+      llm_model: activeLlm.model,
       llm_ms: parseMs,
       status,
     })

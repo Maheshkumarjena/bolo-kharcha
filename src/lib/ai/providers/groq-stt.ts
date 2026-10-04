@@ -13,13 +13,25 @@ export class GroqSttProvider implements SttProvider {
 
     const startTime = Date.now();
     const arrayBuffer = await audioBlob.arrayBuffer();
-    const mimeType = audioBlob.type || 'audio/webm';
-    const extension = mimeType.includes('mp4') || mimeType.includes('m4a') ? 'm4a' : 'webm';
+    const buffer = Buffer.from(arrayBuffer);
 
-    const fileObj = new File([arrayBuffer], `speech.${extension}`, { type: mimeType });
+    // Detect actual MIME type and matching file extension
+    const rawType = audioBlob.type || 'audio/webm';
+    const mimeType = rawType.split(';')[0].trim() || 'audio/webm';
+
+    let ext = 'webm';
+    if (mimeType.includes('mp4') || mimeType.includes('m4a')) ext = 'm4a';
+    else if (mimeType.includes('wav')) ext = 'wav';
+    else if (mimeType.includes('ogg')) ext = 'ogg';
+
+    const filename = `audio.${ext}`;
+
+    const fileObj = typeof File !== 'undefined'
+      ? new File([buffer], filename, { type: mimeType })
+      : new Blob([buffer], { type: mimeType });
 
     const formData = new FormData();
-    formData.append('file', fileObj);
+    formData.append('file', fileObj, filename);
     formData.append('model', model);
     if (opts?.languageHint) formData.append('language', opts.languageHint);
     if (opts?.prompt) formData.append('prompt', opts.prompt);
@@ -27,7 +39,7 @@ export class GroqSttProvider implements SttProvider {
     const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey.trim()}`,
       },
       body: formData,
     });
