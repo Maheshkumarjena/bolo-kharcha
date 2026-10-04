@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getLlm } from '@/lib/ai/providers';
 import { postProcessParsedResult } from '@/lib/ai/postprocess';
 import { getTodayIST, getWeekdayIST } from '@/lib/dates';
+import { DEFAULT_CATEGORIES } from '@/lib/categories-default';
 import type { Database } from '@/types/database';
 
 export async function POST(request: NextRequest) {
@@ -43,7 +44,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: { code: 'DB_ERROR', message: catError.message } }, { status: 500 });
   }
 
-  const categories = (catData || []) as Database['public']['Tables']['categories']['Row'][];
+  const userCategories = (catData || []) as Database['public']['Tables']['categories']['Row'][];
+  const categories = userCategories.length > 0 ? userCategories : (DEFAULT_CATEGORIES as any[]);
 
   // 2. Format categories for system prompt
   const parentCategories = categories.filter((c) => !c.parent_id);

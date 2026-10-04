@@ -1,30 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Sparkles, Save, AlertCircle, HelpCircle, Send, Loader2, Plus, X } from 'lucide-react';
-
-const FALLBACK_CATEGORIES = [
-  { id: 'cat-food', slug: 'food', name: 'Food & Dining', kind: 'expense', parent_id: null },
-  { id: 'cat-transport', slug: 'transport', name: 'Transport & Travel', kind: 'expense', parent_id: null },
-  { id: 'cat-shopping', slug: 'shopping', name: 'Shopping & Apparel', kind: 'expense', parent_id: null },
-  { id: 'cat-bills', slug: 'bills-utilities', name: 'Bills & Utilities', kind: 'expense', parent_id: null },
-  { id: 'cat-ent', slug: 'entertainment', name: 'Entertainment & Leisure', kind: 'expense', parent_id: null },
-  { id: 'cat-health', slug: 'health-medical', name: 'Health & Medical', kind: 'expense', parent_id: null },
-  { id: 'cat-edu', slug: 'education', name: 'Education & Books', kind: 'expense', parent_id: null },
-  { id: 'cat-groc', slug: 'groceries', name: 'Groceries & Supplies', kind: 'expense', parent_id: null },
-  { id: 'cat-care', slug: 'personal-care', name: 'Personal Care & Grooming', kind: 'expense', parent_id: null },
-  { id: 'cat-rent', slug: 'housing-rent', name: 'Housing & Rent', kind: 'expense', parent_id: null },
-  { id: 'cat-emi', slug: 'emi-loans', name: 'EMI & Loans', kind: 'expense', parent_id: null },
-  { id: 'cat-inv', slug: 'investments', name: 'Investments & Savings', kind: 'expense', parent_id: null },
-  { id: 'cat-gift', slug: 'gifts-donations', name: 'Gifts & Donations', kind: 'expense', parent_id: null },
-  { id: 'cat-other', slug: 'other-expense', name: 'Other Expense', kind: 'expense', parent_id: null },
-  { id: 'cat-salary', slug: 'salary', name: 'Salary', kind: 'income', parent_id: null },
-  { id: 'cat-freelance', slug: 'freelance', name: 'Freelance & Business', kind: 'income', parent_id: null },
-  { id: 'cat-other-inc', slug: 'other-income', name: 'Other Income', kind: 'income', parent_id: null },
-];
+import { DEFAULT_CATEGORIES } from '@/lib/categories-default';
 
 interface ConfirmCardsProps {
   transcript: string;
@@ -56,8 +37,20 @@ export function ConfirmCards({
     setItems(initialItems);
   }, [initialItems]);
 
-  const allCategories = categories && categories.length > 0 ? categories : FALLBACK_CATEGORIES;
-  const parentCategories = allCategories.filter((c) => !c.parent_id);
+  const allCategories = useMemo(() => {
+    const list = categories && categories.length > 0 ? [...categories] : [...DEFAULT_CATEGORIES];
+    const existingSlugs = new Set(list.map((c) => c.slug));
+    DEFAULT_CATEGORIES.forEach((defCat) => {
+      if (!existingSlugs.has(defCat.slug)) {
+        list.push(defCat);
+      }
+    });
+    return list;
+  }, [categories]);
+
+  const parentCategories = useMemo(() => {
+    return allCategories.filter((c) => !c.parent_id);
+  }, [allCategories]);
 
   const handleItemChange = (index: number, field: string, value: any) => {
     setItems((prev) => {
@@ -81,6 +74,7 @@ export function ConfirmCards({
         category_id: defaultParent?.id || null,
         category_slug: defaultParent?.slug || 'other-expense',
         subcategory_id: null,
+        subcategory_slug: null,
         description: '',
         date: new Date().toISOString().split('T')[0],
         payment_method: 'upi',
@@ -211,7 +205,7 @@ export function ConfirmCards({
 
             let selectedParent = selectedCategoryObj
               ? selectedCategoryObj.parent_id
-                ? allCategories.find((c) => c.id === selectedCategoryObj.parent_id)
+                ? allCategories.find((c) => c.id === selectedCategoryObj.parent_id || c.slug === selectedCategoryObj.parent_id)
                 : selectedCategoryObj
               : null;
 
@@ -221,6 +215,11 @@ export function ConfirmCards({
 
             const categorySelectValue = selectedParent?.id || selectedParent?.slug || '';
             const availableSubcategories = selectedParent ? allCategories.filter((c) => c.parent_id === selectedParent.id) : [];
+
+            const selectedSubcatObj = availableSubcategories.find(
+              (c) => (item.subcategory_id && c.id === item.subcategory_id) || (item.subcategory_slug && c.slug === item.subcategory_slug)
+            );
+            const subcategorySelectValue = selectedSubcatObj?.id || selectedSubcatObj?.slug || item.subcategory_id || item.subcategory_slug || '';
 
             return (
               <Card key={index} className="border-slate-800 bg-slate-900/90 shadow-xl overflow-hidden relative group">
@@ -315,7 +314,7 @@ export function ConfirmCards({
                       <div>
                         <label className="text-[11px] font-medium text-slate-400 block mb-1">Subcategory</label>
                         <select
-                          value={item.subcategory_id || item.subcategory_slug || ''}
+                          value={subcategorySelectValue}
                           onChange={(e) => {
                             const subVal = e.target.value;
                             const subObj = availableSubcategories.find((c) => c.id === subVal || c.slug === subVal);
