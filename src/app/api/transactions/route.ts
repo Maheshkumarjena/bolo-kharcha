@@ -108,12 +108,14 @@ export async function POST(request: NextRequest) {
   if (isArray) {
     const parseResult = BatchCreateTransactionSchema.safeParse(body);
     if (!parseResult.success) {
+      console.error('[Transactions POST Validation Error]:', JSON.stringify(parseResult.error.format(), null, 2));
       return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid transaction input', details: parseResult.error.format() } }, { status: 400 });
     }
     itemsToInsert = parseResult.data;
   } else {
     const parseResult = CreateTransactionSchema.safeParse(body);
     if (!parseResult.success) {
+      console.error('[Transactions POST Validation Error]:', JSON.stringify(parseResult.error.format(), null, 2));
       return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid transaction input', details: parseResult.error.format() } }, { status: 400 });
     }
     itemsToInsert = [parseResult.data];

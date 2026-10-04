@@ -118,8 +118,9 @@ export default function HomePage() {
   return (
     <div className="space-y-8 max-w-xl mx-auto pt-2">
       {/* Dynamic Voice Recording vs Confirmation Mode */}
-      {parsedItems ? (
+      {parsedItems !== null ? (
         <ConfirmCards
+          key={transcript || 'confirm'}
           transcript={transcript || ''}
           initialItems={parsedItems}
           categories={categories}

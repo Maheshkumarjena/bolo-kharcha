@@ -36,11 +36,12 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Invalid JSON payload' } }, { status: 400 });
   }
 
-  const { display_name, auto_save_voice, preferred_language } = body;
+  const { display_name, auto_save_voice, preferred_language, default_payment_method } = body;
   const updateData: any = {};
   if (display_name !== undefined) updateData.display_name = display_name;
   if (auto_save_voice !== undefined) updateData.auto_save_voice = Boolean(auto_save_voice);
   if (preferred_language !== undefined) updateData.preferred_language = preferred_language;
+  if (default_payment_method !== undefined) updateData.default_payment_method = default_payment_method;
 
   const { data, error } = await (supabase.from('profiles') as any)
     .update(updateData)

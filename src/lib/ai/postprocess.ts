@@ -10,7 +10,8 @@ interface CategoryRef {
 export function postProcessParsedResult(
   result: ParsedResult,
   allowedCategories: CategoryRef[],
-  todayIST: string
+  todayIST: string,
+  defaultPaymentMethod: string = 'upi'
 ): ParsedResult {
   const categoryBySlugMap = new Map<string, CategoryRef>();
   allowedCategories.forEach((c) => categoryBySlugMap.set(c.slug, c));
@@ -52,11 +53,17 @@ export function postProcessParsedResult(
       }
     }
 
+    // Assign default payment method if not explicitly spoken
+    const validPaymentMethods = ['upi', 'cash', 'card', 'netbanking', 'other'];
+    const rawMethod = item.payment_method || defaultPaymentMethod || 'upi';
+    const paymentMethod = (validPaymentMethods.includes(rawMethod) ? rawMethod : 'upi') as ParsedItem['payment_method'];
+
     return {
       ...item,
       amount: Math.abs(amount),
       category_slug: validCatSlug,
       subcategory_slug: validSubcatSlug,
+      payment_method: paymentMethod,
       date,
       confidence: Math.round(confidence * 100) / 100,
     };

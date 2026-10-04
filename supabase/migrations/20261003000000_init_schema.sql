@@ -9,6 +9,7 @@ create table if not exists public.profiles (
   timezone text not null default 'Asia/Kolkata',
   auto_save_voice boolean not null default false,
   preferred_language text not null default 'hinglish',
+  default_payment_method text not null default 'upi',
   created_at timestamptz not null default now()
 );
 

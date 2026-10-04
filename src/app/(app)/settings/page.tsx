@@ -10,6 +10,7 @@ export default function SettingsPage() {
   const [displayName, setDisplayName] = useState('');
   const [autoSaveVoice, setAutoSaveVoice] = useState(false);
   const [preferredLanguage, setPreferredLanguage] = useState('hinglish');
+  const [defaultPaymentMethod, setDefaultPaymentMethod] = useState('upi');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export default function SettingsPage() {
         setDisplayName(json.data.display_name || '');
         setAutoSaveVoice(Boolean(json.data.auto_save_voice));
         setPreferredLanguage(json.data.preferred_language || 'hinglish');
+        setDefaultPaymentMethod(json.data.default_payment_method || 'upi');
       }
     } catch (err) {
       console.error('Failed to load profile', err);
@@ -53,6 +55,7 @@ export default function SettingsPage() {
           display_name: displayName,
           auto_save_voice: autoSaveVoice,
           preferred_language: preferredLanguage,
+          default_payment_method: defaultPaymentMethod,
         }),
       });
 
@@ -136,6 +139,21 @@ export default function SettingsPage() {
                 <option value="hinglish">Hinglish (Roman Hindi + English mixed)</option>
                 <option value="hindi">Hindi (Devanagari)</option>
                 <option value="english">English</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-300">Default Mode of Payment</label>
+              <select
+                value={defaultPaymentMethod}
+                onChange={(e) => setDefaultPaymentMethod(e.target.value)}
+                className="h-11 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-sm text-slate-100"
+              >
+                <option value="upi">UPI / GPay / Paytm (Default)</option>
+                <option value="cash">Cash / Naqad</option>
+                <option value="card">Credit / Debit Card</option>
+                <option value="netbanking">Net Banking</option>
+                <option value="other">Other</option>
               </select>
             </div>
 

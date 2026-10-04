@@ -4,11 +4,16 @@ export const TransactionTypeSchema = z.enum(['expense', 'income']);
 export const PaymentMethodSchema = z.enum(['upi', 'cash', 'card', 'netbanking', 'other']).nullable().optional();
 export const TransactionSourceSchema = z.enum(['voice', 'text', 'manual']);
 
+const uuidPreprocessor = z.preprocess(
+  (val) => (typeof val === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(val) ? val : null),
+  z.string().uuid().nullable().optional()
+);
+
 export const CreateTransactionSchema = z.object({
   type: TransactionTypeSchema.default('expense'),
   amount: z.number().positive({ message: 'Amount must be greater than 0' }),
-  category_id: z.string().uuid().nullable().optional(),
-  subcategory_id: z.string().uuid().nullable().optional(),
+  category_id: uuidPreprocessor,
+  subcategory_id: uuidPreprocessor,
   description: z.string().max(200).nullable().optional(),
   merchant: z.string().max(100).nullable().optional(),
   payment_method: PaymentMethodSchema,
@@ -16,7 +21,7 @@ export const CreateTransactionSchema = z.object({
   source: TransactionSourceSchema.default('manual'),
   raw_transcript: z.string().nullable().optional(),
   confidence: z.number().min(0).max(1).nullable().optional(),
-  voice_log_id: z.string().uuid().nullable().optional(),
+  voice_log_id: uuidPreprocessor,
 });
 
 export const BatchCreateTransactionSchema = z.array(CreateTransactionSchema);

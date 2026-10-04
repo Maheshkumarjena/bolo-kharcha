@@ -25,10 +25,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Transcript is required' } }, { status: 400 });
   }
 
-  // 1. Fetch user categories
-  const { data: catData, error: catError } = await (supabase.from('categories') as any)
-    .select('*')
-    .eq('user_id', user.id);
+  // 1. Fetch user categories & profile preferences
+  const [{ data: catData, error: catError }, { data: profileData }] = await Promise.all([
+    (supabase.from('categories') as any).select('*').eq('user_id', user.id),
+    (supabase.from('profiles') as any).select('default_payment_method').eq('id', user.id).maybeSingle(),
+  ]);
 
   if (catError) {
     if (catError.message?.includes('schema cache') || catError.message?.includes('does not exist')) {
@@ -114,27 +115,44 @@ export async function POST(request: NextRequest) {
   }
 
   // 3. Apply post-processor
-  const processed = postProcessParsedResult(rawParsed, categories, todayIST);
+  const defaultPaymentMethod = profileData?.default_payment_method || 'upi';
+  const processed = postProcessParsedResult(rawParsed, categories, todayIST, defaultPaymentMethod);
 
   // Map slugs to category_id & subcategory_id in DB
   const mappedItems = processed.items.map((item) => {
     let category_id: string | null = null;
     let subcategory_id: string | null = null;
+    let category_slug = item.category_slug;
+    let subcategory_slug = item.subcategory_slug || null;
 
-    if (item.subcategory_slug) {
-      const subObj = categories.find((c) => c.slug === item.subcategory_slug);
+    // 1. Check if subcategory_slug is specified
+    if (subcategory_slug) {
+      const subObj = categories.find((c) => c.slug === subcategory_slug);
       if (subObj) {
         subcategory_id = subObj.id;
         if (subObj.parent_id) {
           category_id = subObj.parent_id;
+          const parentObj = categories.find((c) => c.id === subObj.parent_id);
+          if (parentObj) category_slug = parentObj.slug;
         }
       }
     }
 
-    if (!category_id && item.category_slug) {
-      const catObj = categories.find((c) => c.slug === item.category_slug);
+    // 2. Check if category_slug itself is actually a subcategory or parent
+    if (category_slug) {
+      const catObj = categories.find((c) => c.slug === category_slug);
       if (catObj) {
-        category_id = catObj.id;
+        if (catObj.parent_id) {
+          // It's a subcategory passed into category_slug
+          subcategory_id = catObj.id;
+          subcategory_slug = catObj.slug;
+          category_id = catObj.parent_id;
+          const parentObj = categories.find((c) => c.id === catObj.parent_id);
+          if (parentObj) category_slug = parentObj.slug;
+        } else {
+          // It's a top-level parent category
+          category_id = catObj.id;
+        }
       }
     }
 
@@ -142,6 +160,8 @@ export async function POST(request: NextRequest) {
       ...item,
       category_id,
       subcategory_id,
+      category_slug,
+      subcategory_slug,
     };
   });
 
