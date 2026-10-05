@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { TransactionItem } from '@/components/transactions/TransactionItem';
 import { TransactionFilterBar } from '@/components/transactions/TransactionFilterBar';
@@ -17,6 +17,7 @@ export default function TransactionsPage() {
 
   // Filter state
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [type, setType] = useState('');
   const [payment, setPayment] = useState('');
   const [category, setCategory] = useState('');
@@ -47,12 +48,20 @@ export default function TransactionsPage() {
     fetchCategories();
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   // Fetch Transactions
   const fetchTransactions = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (search) params.set('q', search);
+      if (debouncedSearch) params.set('q', debouncedSearch);
       if (type) params.set('type', type);
       if (payment) params.set('payment', payment);
       if (category) params.set('category', category);
@@ -74,7 +83,7 @@ export default function TransactionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, type, payment, category, fromDate, toDate, page]);
+  }, [debouncedSearch, type, payment, category, fromDate, toDate, page]);
 
   useEffect(() => {
     fetchTransactions();
@@ -141,13 +150,19 @@ export default function TransactionsPage() {
   };
 
   // Calculate quick totals for current list view
-  const totalExpense = transactions
-    .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + Number(t.amount), 0);
-
-  const totalIncome = transactions
-    .filter((t) => t.type === 'income')
-    .reduce((acc, t) => acc + Number(t.amount), 0);
+  const { totalExpense, totalIncome } = useMemo(() => {
+    return transactions.reduce(
+      (totals, t) => {
+        if (t.type === 'expense') {
+          totals.totalExpense += Number(t.amount);
+        } else if (t.type === 'income') {
+          totals.totalIncome += Number(t.amount);
+        }
+        return totals;
+      },
+      { totalExpense: 0, totalIncome: 0 },
+    );
+  }, [transactions]);
 
   return (
     <div className="space-y-6">

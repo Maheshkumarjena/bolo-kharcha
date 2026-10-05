@@ -48,9 +48,22 @@ export async function POST(request: NextRequest) {
   const categories = userCategories.length > 0 ? userCategories : (DEFAULT_CATEGORIES as any[]);
 
   // 2. Format categories for system prompt
+  const categoriesByParent = new Map<string, typeof categories>();
+  const categoriesBySlug = new Map<string, any>();
+  const categoriesById = new Map<string, any>();
+  for (const category of categories) {
+    categoriesBySlug.set(category.slug, category);
+    categoriesById.set(category.id, category);
+    if (category.parent_id) {
+      const children = categoriesByParent.get(category.parent_id) || [];
+      children.push(category);
+      categoriesByParent.set(category.parent_id, children);
+    }
+  }
+
   const parentCategories = categories.filter((c) => !c.parent_id);
   const formattedCategoryLines = parentCategories.map((parent) => {
-    const subs = categories.filter((c) => c.parent_id === parent.id);
+    const subs = categoriesByParent.get(parent.id) || [];
     const subStr = subs.length > 0 ? ` [subcategories: ${subs.map((s) => `${s.slug} (${s.name})`).join(', ')}]` : '';
     const kwStr = parent.keywords?.length > 0 ? ` [keywords: ${parent.keywords.join(', ')}]` : '';
     return `- ${parent.slug}: ${parent.name}${subStr}${kwStr}`;
@@ -129,12 +142,12 @@ export async function POST(request: NextRequest) {
 
     // 1. Check if subcategory_slug is specified
     if (subcategory_slug) {
-      const subObj = categories.find((c) => c.slug === subcategory_slug);
+      const subObj = categoriesBySlug.get(subcategory_slug);
       if (subObj) {
         subcategory_id = subObj.id;
         if (subObj.parent_id) {
           category_id = subObj.parent_id;
-          const parentObj = categories.find((c) => c.id === subObj.parent_id);
+          const parentObj = categoriesById.get(subObj.parent_id);
           if (parentObj) category_slug = parentObj.slug;
         }
       }
@@ -142,14 +155,14 @@ export async function POST(request: NextRequest) {
 
     // 2. Check if category_slug itself is actually a subcategory or parent
     if (category_slug) {
-      const catObj = categories.find((c) => c.slug === category_slug);
+      const catObj = categoriesBySlug.get(category_slug);
       if (catObj) {
         if (catObj.parent_id) {
           // It's a subcategory passed into category_slug
           subcategory_id = catObj.id;
           subcategory_slug = catObj.slug;
           category_id = catObj.parent_id;
-          const parentObj = categories.find((c) => c.id === catObj.parent_id);
+          const parentObj = categoriesById.get(catObj.parent_id);
           if (parentObj) category_slug = parentObj.slug;
         } else {
           // It's a top-level parent category

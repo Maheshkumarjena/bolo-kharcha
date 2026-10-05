@@ -1,12 +1,26 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { MicRecorder } from '@/components/voice/MicRecorder';
-import { ConfirmCards } from '@/components/voice/ConfirmCards';
 import { TransactionItem } from '@/components/transactions/TransactionItem';
 import { Toast } from '@/components/ui/toast';
 import { formatINR } from '@/lib/money';
-import { Sparkles, ReceiptText, CheckCircle2, History } from 'lucide-react';
+import { getTodayIST } from '@/lib/dates';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { History } from 'lucide-react';
+
+const ConfirmCards = dynamic(
+  () => import('@/components/voice/ConfirmCards').then((mod) => mod.ConfirmCards),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/60 text-sm text-slate-400">
+        Preparing confirmation cards...
+      </div>
+    ),
+  },
+);
 
 export default function HomePage() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -24,39 +38,38 @@ export default function HomePage() {
     fetchInitialData();
   }, []);
 
+  const loadCategories = useCallback(async () => {
+    if (categories.length > 0) return categories;
+
+    const catRes = await fetch('/api/categories');
+    const catJson = await catRes.json();
+    const nextCategories = catJson.raw || [];
+    setCategories(nextCategories);
+    return nextCategories;
+  }, [categories]);
+
   const fetchInitialData = async () => {
     try {
-      // 1. Categories
-      const catRes = await fetch('/api/categories');
-      const catJson = await catRes.json();
-      if (catJson.raw) setCategories(catJson.raw);
+      const today = getTodayIST();
+      const monthStart = format(startOfMonth(new Date(today + 'T00:00:00')), 'yyyy-MM-dd');
+      const monthEnd = format(endOfMonth(new Date(today + 'T00:00:00')), 'yyyy-MM-dd');
 
-      // 2. Recent Transactions
-      const txRes = await fetch('/api/transactions?limit=5');
-      const txJson = await txRes.json();
-      if (txJson.data) {
-        setRecentTransactions(txJson.data);
-      }
+      const [txRes, summaryRes] = await Promise.all([
+        fetch('/api/transactions?limit=5'),
+        fetch(`/api/summary?from=${monthStart}&to=${monthEnd}`),
+      ]);
 
-      // 3. Totals
-      const allTxRes = await fetch('/api/transactions?limit=100');
-      const allTxJson = await allTxRes.json();
-      if (allTxJson.data) {
-        const todayStr = new Date().toISOString().split('T')[0];
-        const currentMonthStr = todayStr.substring(0, 7);
+      const [txJson, summaryJson] = await Promise.all([
+        txRes.json(),
+        summaryRes.json(),
+      ]);
 
-        let todaySum = 0;
-        let monthSum = 0;
+      if (txJson.data) setRecentTransactions(txJson.data);
 
-        allTxJson.data.forEach((t: any) => {
-          if (t.type === 'expense') {
-            if (t.occurred_on === todayStr) todaySum += Number(t.amount);
-            if (t.occurred_on.startsWith(currentMonthStr)) monthSum += Number(t.amount);
-          }
-        });
-
-        setTodayTotal(todaySum);
-        setMonthTotal(monthSum);
+      if (summaryJson.data) {
+        const todayRow = summaryJson.data.byDay?.find((day: any) => day.date === today);
+        setTodayTotal(Number(todayRow?.expense || 0));
+        setMonthTotal(Number(summaryJson.data.totalExpense || 0));
       }
     } catch (err) {
       console.error('Failed to load home data', err);
@@ -64,12 +77,14 @@ export default function HomePage() {
   };
 
   const handleTranscript = async (spokenText: string) => {
-    const res = await fetch('/api/voice/parse', {
+    const categoriesPromise = loadCategories();
+    const parsePromise = fetch('/api/voice/parse', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ transcript: spokenText }),
     });
 
+    const [res] = await Promise.all([parsePromise, categoriesPromise]);
     const json = await res.json();
     if (!res.ok || json.error) {
       throw new Error(json.error?.message || 'Failed to parse voice transcript');

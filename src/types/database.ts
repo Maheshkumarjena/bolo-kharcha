@@ -215,7 +215,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_transaction_summary: {
+        Args: {
+          p_from: string
+          p_to: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

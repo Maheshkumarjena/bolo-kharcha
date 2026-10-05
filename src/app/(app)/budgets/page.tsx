@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatINR } from '@/lib/money';
@@ -29,16 +29,20 @@ export default function BudgetsPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // 1. Categories
-      const catRes = await fetch('/api/categories');
-      const catJson = await catRes.json();
+      const [catRes, bRes] = await Promise.all([
+        fetch('/api/categories'),
+        fetch(`/api/budgets?month=${month}`),
+      ]);
+
+      const [catJson, bJson] = await Promise.all([
+        catRes.json(),
+        bRes.json(),
+      ]);
+
       if (catJson.data) {
         setCategories(catJson.data);
       }
 
-      // 2. Budgets
-      const bRes = await fetch(`/api/budgets?month=${month}`);
-      const bJson = await bRes.json();
       if (bJson.data) {
         setBudgets(bJson.data.budgets || []);
         setOverallSpending(bJson.data.overallSpending || 0);
@@ -49,6 +53,10 @@ export default function BudgetsPage() {
       setLoading(false);
     }
   };
+
+  const budgetsByCategory = useMemo(() => {
+    return new Map(budgets.map((budget) => [budget.category_id, budget]));
+  }, [budgets]);
 
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +120,7 @@ export default function BudgetsPage() {
           {/* Category Budget Progress Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {categories.map((cat) => {
-              const bObj = budgets.find((b) => b.category_id === cat.id);
+              const bObj = budgetsByCategory.get(cat.id);
               const budgetAmount = bObj ? Number(bObj.amount) : 0;
               const spent = bObj ? bObj.spent : 0;
               const progress = bObj ? bObj.progress : 0;

@@ -29,13 +29,20 @@ export async function GET() {
 
   const categories = (data || []) as Database['public']['Tables']['categories']['Row'][];
 
-  // Group into parents and subcategories
+  // Group in one pass to avoid repeatedly scanning the full category list.
+  const childrenByParent = new Map<string, Database['public']['Tables']['categories']['Row'][]>();
+  for (const category of categories) {
+    if (!category.parent_id) continue;
+    const children = childrenByParent.get(category.parent_id) || [];
+    children.push(category);
+    childrenByParent.set(category.parent_id, children);
+  }
+
   const parents = categories.filter((c) => !c.parent_id);
   const result = parents.map((parent) => {
-    const subcategories = categories.filter((c) => c.parent_id === parent.id);
     return {
       ...parent,
-      subcategories,
+      subcategories: childrenByParent.get(parent.id) || [],
     };
   });
 

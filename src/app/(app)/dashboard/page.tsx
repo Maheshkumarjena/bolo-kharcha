@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
-import { CategoryPieChart } from '@/components/charts/CategoryPieChart';
-import { DailyBarChart } from '@/components/charts/DailyBarChart';
 import { formatINR } from '@/lib/money';
 import { getTodayIST } from '@/lib/dates';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
@@ -19,6 +18,20 @@ import {
   Loader2,
 } from 'lucide-react';
 
+const ChartSkeleton = () => (
+  <div className="h-[300px] w-full rounded-xl border border-slate-800 bg-slate-950/50 animate-pulse" />
+);
+
+const CategoryPieChart = dynamic(
+  () => import('@/components/charts/CategoryPieChart').then((mod) => mod.CategoryPieChart),
+  { ssr: false, loading: ChartSkeleton },
+);
+
+const DailyBarChart = dynamic(
+  () => import('@/components/charts/DailyBarChart').then((mod) => mod.DailyBarChart),
+  { ssr: false, loading: ChartSkeleton },
+);
+
 export default function DashboardPage() {
   const today = getTodayIST();
   const currentMonthStart = format(startOfMonth(new Date(today + 'T00:00:00')), 'yyyy-MM-dd');
@@ -30,24 +43,28 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [exporting, setExporting] = useState<boolean>(false);
 
-  useEffect(() => {
-    fetchSummary();
-  }, [fromDate, toDate]);
-
-  const fetchSummary = async () => {
+  const fetchSummary = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/summary?from=${fromDate}&to=${toDate}`);
+      const params = new URLSearchParams({ from: fromDate, to: toDate });
+      const res = await fetch(`/api/summary?${params.toString()}`, { signal });
       const json = await res.json();
       if (json.data) {
         setSummary(json.data);
       }
     } catch (err) {
+      if ((err as Error).name === 'AbortError') return;
       console.error('Failed to load dashboard summary', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, [fromDate, toDate]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchSummary(controller.signal);
+    return () => controller.abort();
+  }, [fetchSummary]);
 
   const handleExportCsv = () => {
     setExporting(true);

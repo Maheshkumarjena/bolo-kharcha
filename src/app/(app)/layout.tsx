@@ -2,13 +2,12 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import type { Database } from '@/types/database';
-import { Mic, LayoutDashboard, ReceiptText, PieChart, Wallet, Settings, LogOut, User } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Mic, LayoutDashboard, ReceiptText, PieChart, Wallet, Settings, LogOut } from 'lucide-react';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
 
   // If Supabase URL is placeholder, mock a user for layout preview
   const isPlaceholder = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').includes('placeholder.supabase.co');
@@ -17,16 +16,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     redirect('/login');
   }
 
-  let profile: Database['public']['Tables']['profiles']['Row'] | null = null;
-  if (user) {
-    const { data } = await (supabase.from('profiles') as any)
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-    profile = data as Database['public']['Tables']['profiles']['Row'] | null;
-  }
-
-  const displayName = profile?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')[0] ||
+    'User';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col pb-20 md:pb-0">
