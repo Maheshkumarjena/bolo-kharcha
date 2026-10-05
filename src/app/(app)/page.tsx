@@ -22,6 +22,17 @@ const ConfirmCards = dynamic(
   },
 );
 
+function resolveCategoryId(
+  id: string | null | undefined,
+  slug: string | null | undefined,
+  categoriesById: Map<string, any>,
+  categoriesBySlug: Map<string, any>,
+) {
+  if (id && categoriesById.has(id)) return id;
+  if (slug) return categoriesBySlug.get(slug)?.id || undefined;
+  return undefined;
+}
+
 export default function HomePage() {
   const [categories, setCategories] = useState<any[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
@@ -96,11 +107,15 @@ export default function HomePage() {
   };
 
   const handleSaveAll = async (itemsToSave: any[]) => {
+    const categoryList = await loadCategories();
+    const categoriesBySlug = new Map<string, any>(categoryList.map((category: any) => [category.slug, category]));
+    const categoriesById = new Map<string, any>(categoryList.map((category: any) => [category.id, category]));
+
     const payload = itemsToSave.map((item) => ({
       type: item.type,
       amount: item.amount,
-      category_id: item.category_id || undefined,
-      subcategory_id: item.subcategory_id || undefined,
+      category_id: resolveCategoryId(item.category_id, item.category_slug, categoriesById, categoriesBySlug),
+      subcategory_id: resolveCategoryId(item.subcategory_id, item.subcategory_slug, categoriesById, categoriesBySlug),
       description: item.description || undefined,
       payment_method: item.payment_method || undefined,
       occurred_on: item.date,
