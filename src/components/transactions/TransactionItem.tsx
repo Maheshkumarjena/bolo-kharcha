@@ -93,7 +93,7 @@ function inferCategoryFromDescription(description: string | null | undefined, ty
   };
 }
 
-export function TransactionItem({ transaction, onEdit, onDelete }: TransactionItemProps) {
+export const TransactionItem = React.memo(function TransactionItem({ transaction, onEdit, onDelete }: TransactionItemProps) {
   const isIncome = transaction.type === 'income';
   const inferredCategory = !transaction.category
     ? inferCategoryFromDescription(transaction.description, transaction.type)
@@ -170,4 +170,4 @@ export function TransactionItem({ transaction, onEdit, onDelete }: TransactionIt
       </div>
     </div>
   );
-}
+});

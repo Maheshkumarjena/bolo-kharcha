@@ -32,8 +32,8 @@ export async function updateSession(request: NextRequest) {
   );
 
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
 
   const isAuthPage = request.nextUrl.pathname.startsWith('/login') || request.nextUrl.pathname.startsWith('/signup');
   const isProtectedPath = ['/', '/transactions', '/dashboard', '/budgets', '/categories', '/settings'].some((path) =>
@@ -43,14 +43,14 @@ export async function updateSession(request: NextRequest) {
   // If Supabase URL is placeholder (local dev without keys yet), allow navigation
   const isPlaceholder = supabaseUrl.includes('placeholder.supabase.co');
 
-  if (!isPlaceholder && !user && isProtectedPath && !request.nextUrl.pathname.startsWith('/login') && !request.nextUrl.pathname.startsWith('/signup')) {
+  if (!isPlaceholder && !session && isProtectedPath && !request.nextUrl.pathname.startsWith('/login') && !request.nextUrl.pathname.startsWith('/signup')) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.searchParams.set('redirectTo', request.nextUrl.pathname);
     return NextResponse.redirect(url);
   }
 
-  if (!isPlaceholder && user && isAuthPage) {
+  if (!isPlaceholder && session && isAuthPage) {
     const url = request.nextUrl.clone();
     url.pathname = '/';
     return NextResponse.redirect(url);

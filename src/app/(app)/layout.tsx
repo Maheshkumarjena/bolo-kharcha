@@ -1,28 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import { LogOut, Mic, Settings } from 'lucide-react';
 import { DesktopNav, MobileNav } from '@/components/layout/AppNav';
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  const user = session?.user;
-
-  // If Supabase URL is placeholder, mock a user for layout preview
-  const isPlaceholder = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').includes('placeholder.supabase.co');
-  
-  if (!user && !isPlaceholder) {
-    redirect('/login');
-  }
-
-  const displayName =
-    user?.user_metadata?.full_name ||
-    user?.user_metadata?.name ||
-    user?.email?.split('@')[0] ||
-    'User';
-
+export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen text-slate-100 flex flex-col pb-20 md:pb-0">
       {/* Top Header */}
@@ -49,9 +30,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="flex items-center gap-3">
             <Link href="/settings" className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-slate-700 transition-colors text-xs text-slate-300">
               <div className="h-6 w-6 rounded-lg bg-brand-500/14 text-brand-300 flex items-center justify-center font-bold text-[10px]">
-                {displayName.charAt(0).toUpperCase()}
+                U
               </div>
-              <span className="hidden sm:inline-block font-medium truncate max-w-[100px]">{displayName}</span>
+              <span className="hidden sm:inline-block font-medium truncate max-w-[100px]">Account</span>
               <Settings className="h-3.5 w-3.5 text-slate-400" />
             </Link>
 

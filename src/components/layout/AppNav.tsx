@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { LayoutDashboard, Mic, PieChart, ReceiptText, Settings, Wallet } from 'lucide-react';
 
 const navItems = [
@@ -19,6 +20,7 @@ function isActivePath(pathname: string, href: string) {
 
 export function DesktopNav() {
   const pathname = usePathname();
+  const router = useRouter();
 
   return (
     <nav className="hidden md:flex items-center rounded-xl border border-slate-800 bg-slate-950/55 p-1 text-sm font-medium">
@@ -30,6 +32,9 @@ export function DesktopNav() {
           <Link
             key={item.href}
             href={item.href}
+            prefetch
+            onMouseEnter={() => router.prefetch(item.href)}
+            onFocus={() => router.prefetch(item.href)}
             className={`flex items-center gap-2 rounded-lg px-3 py-2 transition-colors ${
               active
                 ? 'bg-slate-800 text-white'
@@ -47,6 +52,7 @@ export function DesktopNav() {
 
 export function MobileNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const mobileItems = [...navItems.slice(0, 4), { href: '/settings', label: 'Settings', desktopLabel: 'Settings', icon: Settings }];
 
   return (
@@ -60,6 +66,8 @@ export function MobileNav() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch
+              onTouchStart={() => router.prefetch(item.href)}
               className={`flex min-w-14 flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                 active ? 'bg-brand-500/12 text-brand-300' : 'text-slate-500 hover:text-slate-200'
               }`}
