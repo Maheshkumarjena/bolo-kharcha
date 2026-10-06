@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 :root {
-  --background: #090d16;
+  --background: #070b12;
   --foreground: #f8fafc;
   
-  --card: #111827;
+  --card: #0f1724;
   --card-foreground: #f8fafc;
   
   --popover: #111827;
@@ -27,8 +27,8 @@
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   
-  --border: #1f293d;
-  --input: #1f293d;
+  --border: #202a3a;
+  --input: #202a3a;
   --ring: #22c55e;
   
   --radius: 0.75rem;
@@ -36,10 +36,16 @@
 
 body {
   color: var(--foreground);
-  background: var(--background);
+  background:
+    radial-gradient(circle at 50% -20%, rgba(34, 197, 94, 0.12), transparent 34rem),
+    linear-gradient(180deg, #080c14 0%, #070b12 45%, #060912 100%);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(34, 197, 94, 0.28);
 }
 
 /* Glassmorphism utility */
@@ -57,7 +63,7 @@ body {
 }
 
 .mic-gradient {
-  background: linear-gradient(135deg, #22c55e 0%, #10b981 50%, #059669 100%);
+  background: linear-gradient(135deg, #35d07f 0%, #16b981 52%, #0f946a 100%);
 }
 
 .mic-active-gradient {

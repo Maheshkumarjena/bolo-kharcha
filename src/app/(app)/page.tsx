@@ -2,20 +2,21 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { ArrowRight, History } from 'lucide-react';
 import { MicRecorder } from '@/components/voice/MicRecorder';
 import { TransactionItem } from '@/components/transactions/TransactionItem';
 import { Toast } from '@/components/ui/toast';
 import { formatINR } from '@/lib/money';
 import { getTodayIST } from '@/lib/dates';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
-import { History } from 'lucide-react';
 
 const ConfirmCards = dynamic(
   () => import('@/components/voice/ConfirmCards').then((mod) => mod.ConfirmCards),
   {
     ssr: false,
     loading: () => (
-      <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/60 text-sm text-slate-400">
+      <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-5 text-sm text-slate-400">
         Preparing confirmation cards...
       </div>
     ),
@@ -38,8 +39,6 @@ export default function HomePage() {
   const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
   const [todayTotal, setTodayTotal] = useState<number>(0);
   const [monthTotal, setMonthTotal] = useState<number>(0);
-
-  // Parsing & Confirm workflow state
   const [transcript, setTranscript] = useState<string | null>(null);
   const [parsedItems, setParsedItems] = useState<any[] | null>(null);
   const [needsClarification, setNeedsClarification] = useState<string | null>(null);
@@ -146,8 +145,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="space-y-8 max-w-xl mx-auto pt-2">
-      {/* Dynamic Voice Recording vs Confirmation Mode */}
+    <div className="mx-auto max-w-2xl space-y-7">
       {parsedItems !== null ? (
         <ConfirmCards
           key={transcript || 'confirm'}
@@ -164,53 +162,44 @@ export default function HomePage() {
           onReplyClarification={handleReplyClarification}
         />
       ) : (
-        <div className="space-y-6 text-center">
-          {/* Greeting Header */}
-          <div className="space-y-1">
-            <h2 className="text-2xl font-bold tracking-tight text-white">
-              Voice Expense Logger 🎙️
-            </h2>
-            <p className="text-sm text-slate-400">
-              Speak naturally in Hinglish, English, or Hindi
+        <div className="space-y-6">
+          <div className="space-y-2 text-center">
+            <p className="text-xs font-semibold uppercase text-brand-300">Quick capture</p>
+            <h2 className="text-3xl font-black tracking-tight text-white">Say it. Review it. Done.</h2>
+            <p className="mx-auto max-w-md text-sm text-slate-400">
+              Log daily expenses naturally in Hinglish, Hindi, or English.
             </p>
           </div>
 
-          {/* Mic Recorder Component */}
           <MicRecorder onTranscript={handleTranscript} />
 
-          {/* Summary Cards */}
-          <div className="grid grid-cols-2 gap-4 text-left pt-2">
-            <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md space-y-1">
-              <span className="text-xs text-slate-400 font-medium">Spent Today</span>
-              <div className="text-2xl font-extrabold text-white">
-                {formatINR(todayTotal)}
-              </div>
+          <div className="grid grid-cols-2 gap-3 text-left">
+            <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+              <span className="text-xs font-medium text-slate-500">Today</span>
+              <div className="mt-1 text-2xl font-black text-white">{formatINR(todayTotal)}</div>
             </div>
 
-            <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md space-y-1">
-              <span className="text-xs text-slate-400 font-medium">This Month</span>
-              <div className="text-2xl font-extrabold text-brand-400">
-                {formatINR(monthTotal)}
-              </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+              <span className="text-xs font-medium text-slate-500">This month</span>
+              <div className="mt-1 text-2xl font-black text-brand-300">{formatINR(monthTotal)}</div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Recent Activity Section */}
-      <div className="space-y-3 pt-4 border-t border-slate-800">
-        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
+      <div className="space-y-3 pt-2">
+        <div className="flex items-center justify-between text-xs font-bold uppercase text-slate-400">
           <span className="flex items-center gap-1.5">
-            <History className="h-3.5 w-3.5" /> Recent Entries
+            <History className="h-3.5 w-3.5" /> Recent entries
           </span>
-          <a href="/transactions" className="text-brand-400 hover:underline">
-            View All →
-          </a>
+          <Link href="/transactions" className="inline-flex items-center gap-1 text-brand-300 hover:text-brand-200">
+            View all <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         {recentTransactions.length === 0 ? (
-          <div className="p-6 text-center border border-dashed border-slate-800 rounded-2xl text-slate-500 text-xs">
-            No recent expenses logged yet. Hold the mic button above to speak your first expense!
+          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/30 p-6 text-center text-xs text-slate-500">
+            No recent entries yet. Speak or type one expense to start.
           </div>
         ) : (
           <div className="space-y-2">
@@ -229,7 +218,6 @@ export default function HomePage() {
         )}
       </div>
 
-      {/* Toast Notification */}
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
     </div>
   );

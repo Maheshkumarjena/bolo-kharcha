@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Mic, Square, Loader2, Send, Sparkles, Volume2, AlertCircle } from 'lucide-react';
+import { AlertCircle, Loader2, Mic, Send, Square } from 'lucide-react';
 
 interface MicRecorderProps {
   onTranscript: (transcript: string) => Promise<void>;
@@ -167,20 +167,20 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
   };
 
   return (
-    <div className="flex flex-col items-center space-y-6 w-full max-w-md mx-auto">
+    <div className="flex flex-col items-center space-y-5 w-full max-w-md mx-auto">
       {/* Error Message */}
       {errorMsg && (
-        <div className="w-full p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
+        <div className="w-full p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Mic Button & Waveform Container */}
-      <div className="flex flex-col items-center justify-center relative py-4">
+      <div className="flex flex-col items-center justify-center relative py-2">
         {/* Pulsing Waveform Ring when recording */}
         {isRecording && (
-          <div className="absolute w-52 h-52 rounded-full bg-red-500/20 animate-pulse-wave pointer-events-none" />
+          <div className="absolute h-40 w-40 rounded-full bg-red-500/15 animate-pulse-wave pointer-events-none" />
         )}
 
         <button
@@ -190,30 +190,30 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
           onTouchStart={startRecording}
           onTouchEnd={stopRecording}
           disabled={disabled || isProcessing}
-          className={`relative group h-36 w-36 rounded-full border-4 transition-all duration-300 flex flex-col items-center justify-center cursor-pointer shadow-2xl ${
+          className={`relative group h-28 w-28 rounded-full border transition-all duration-200 flex flex-col items-center justify-center cursor-pointer shadow-xl ${
             isRecording
-              ? 'mic-active-gradient border-red-500 scale-105 shadow-red-500/40'
+              ? 'mic-active-gradient border-red-400 scale-[1.03] shadow-red-500/25'
               : isProcessing
-              ? 'bg-slate-900 border-brand-500/50 opacity-80'
-              : 'mic-gradient border-slate-950 shadow-brand-500/30 hover:scale-105 active:scale-95'
+              ? 'bg-slate-900 border-brand-500/40 opacity-80'
+              : 'mic-gradient border-brand-400/25 shadow-brand-500/20 hover:scale-[1.03] active:scale-[0.98]'
           }`}
         >
-          <div className="h-full w-full rounded-full bg-slate-950/20 backdrop-blur-sm flex flex-col items-center justify-center space-y-1 text-slate-950">
+          <div className="h-full w-full rounded-full bg-slate-950/10 flex flex-col items-center justify-center space-y-1 text-slate-950">
             {isProcessing ? (
-              <Loader2 className="h-12 w-12 text-white animate-spin" />
+              <Loader2 className="h-9 w-9 text-white animate-spin" />
             ) : isRecording ? (
-              <Square className="h-12 w-12 fill-white text-white animate-pulse" />
+              <Square className="h-9 w-9 fill-white text-white animate-pulse" />
             ) : (
-              <Mic className="h-12 w-12 stroke-[2.3] text-slate-950 drop-shadow-md group-hover:scale-110 transition-transform" />
+              <Mic className="h-9 w-9 stroke-[2.5] text-slate-950 transition-transform group-hover:scale-105" />
             )}
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-950">
-              {isRecording ? `${recordingTime}s` : isProcessing ? 'Processing...' : 'Hold / Tap'}
+            <span className="text-[10px] font-black uppercase text-slate-950">
+              {isRecording ? `${recordingTime}s` : isProcessing ? 'Working' : 'Speak'}
             </span>
           </div>
         </button>
 
         {/* Status text */}
-        <p className="text-xs font-semibold text-slate-300 mt-4 flex items-center gap-1.5">
+        <p className="text-xs font-semibold text-slate-300 mt-3 flex items-center gap-1.5">
           {isRecording && <span className="h-2 w-2 rounded-full bg-red-500 animate-ping" />}
           {statusText}
         </p>
@@ -221,21 +221,21 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
       {/* Desktop Spacebar shortcut hint */}
       <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
-        <kbd className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-mono">
+        <kbd className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300 text-[10px] font-mono">
           Space
         </kbd>
         <span>Hold spacebar anywhere to record</span>
       </div>
 
       {/* Text Fallback Box */}
-      <form onSubmit={handleTextSubmit} className="w-full flex gap-2 pt-2">
+      <form onSubmit={handleTextSubmit} className="w-full flex gap-2">
         <Input
           type="text"
           placeholder="Or type here: '40 ka breakfast aur 15 ka chai'"
           value={textInput}
           onChange={(e) => setTextInput(e.target.value)}
           disabled={disabled || isRecording || isProcessing}
-          className="bg-slate-900/80 border-slate-800 text-sm"
+          className="text-sm"
         />
         <Button
           type="submit"
