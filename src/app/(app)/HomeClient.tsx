@@ -23,6 +23,16 @@ const ConfirmCards = dynamic(
   },
 );
 
+const TransactionDialog = dynamic(
+  () => import('@/components/transactions/TransactionDialog').then((mod) => mod.TransactionDialog),
+  { ssr: false },
+);
+
+const ConfirmDeleteModal = dynamic(
+  () => import('@/components/transactions/ConfirmDeleteModal').then((mod) => mod.ConfirmDeleteModal),
+  { ssr: false },
+);
+
 function resolveCategoryId(
   id: string | null | undefined,
   slug: string | null | undefined,
@@ -46,23 +56,45 @@ export function HomeClient({
   initialMonthTotal,
 }: HomeClientProps) {
   const [categories, setCategories] = useState<any[]>([]);
+  const [dialogCategories, setDialogCategories] = useState<any[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<any[]>(initialRecentTransactions);
   const [todayTotal, setTodayTotal] = useState<number>(initialTodayTotal);
   const [monthTotal, setMonthTotal] = useState<number>(initialMonthTotal);
   const [transcript, setTranscript] = useState<string | null>(null);
   const [parsedItems, setParsedItems] = useState<any[] | null>(null);
   const [needsClarification, setNeedsClarification] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+
+  // Edit & Delete state
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<any | null>(null);
+  const [deletingTransaction, setDeletingTransaction] = useState<any | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [toast, setToast] = useState<{ message: string; lastDeletedId?: string } | null>(null);
+
+  const showToast = (toastInput: string | { message: string; lastDeletedId?: string }) => {
+    if (typeof toastInput === 'string') {
+      setToast({ message: toastInput });
+    } else {
+      setToast(toastInput);
+    }
+  };
 
   const loadCategories = useCallback(async () => {
-    if (categories.length > 0) return categories;
+    if (categories.length > 0 && dialogCategories.length > 0) return categories;
 
-    const catRes = await fetch('/api/categories');
-    const catJson = await catRes.json();
-    const nextCategories = catJson.raw || [];
-    setCategories(nextCategories);
-    return nextCategories;
-  }, [categories]);
+    try {
+      const catRes = await fetch('/api/categories');
+      const catJson = await catRes.json();
+      const nextRaw = catJson.raw || [];
+      const nextData = catJson.data || [];
+      setCategories(nextRaw);
+      setDialogCategories(nextData);
+      return nextRaw;
+    } catch (err) {
+      console.error('Failed to load categories', err);
+      return [];
+    }
+  }, [categories, dialogCategories]);
 
   const refreshHomeData = async () => {
     try {
@@ -107,7 +139,7 @@ export function HomeClient({
     }
 
     if (json.data?.discarded || ((json.data?.items || []).length === 0 && !json.data?.needs_clarification)) {
-      setToast('No expense detected. Try saying an amount and item, like "40 ka chai".');
+      showToast('No expense detected. Try saying an amount and item, like "40 ka chai".');
       setTranscript(null);
       setParsedItems(null);
       setNeedsClarification(null);
@@ -146,7 +178,7 @@ export function HomeClient({
       throw new Error('Failed to save parsed expenses');
     }
 
-    setToast(`Saved ${itemsToSave.length} ${itemsToSave.length === 1 ? 'expense' : 'expenses'} successfully!`);
+    showToast(`Saved ${itemsToSave.length} ${itemsToSave.length === 1 ? 'expense' : 'expenses'} successfully!`);
     setTranscript(null);
     setParsedItems(null);
     setNeedsClarification(null);
@@ -156,6 +188,73 @@ export function HomeClient({
   const handleReplyClarification = async (replyText: string) => {
     const newTranscript = `${transcript} ${replyText}`;
     await handleTranscript(newTranscript);
+  };
+
+  // Edit Expense Handler
+  const handleOpenEdit = async (tx: any) => {
+    await loadCategories();
+    setEditingTransaction(tx);
+    setIsDialogOpen(true);
+  };
+
+  const handleSaveTransaction = async (data: any) => {
+    if (editingTransaction) {
+      const res = await fetch(`/api/transactions/${editingTransaction.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update transaction');
+      showToast('Expense updated successfully');
+    } else {
+      const res = await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create transaction');
+      showToast('Expense created successfully');
+    }
+    setIsDialogOpen(false);
+    setEditingTransaction(null);
+    refreshHomeData();
+  };
+
+  // Delete & Restore Handlers
+  const handleConfirmDelete = async () => {
+    if (!deletingTransaction) return;
+    setDeleteLoading(true);
+    try {
+      const id = deletingTransaction.id;
+      const res = await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast({
+          message: 'Expense deleted',
+          lastDeletedId: id,
+        });
+        setDeletingTransaction(null);
+        refreshHomeData();
+      } else {
+        showToast('Failed to delete expense');
+      }
+    } catch (err) {
+      console.error('Failed to delete transaction', err);
+      showToast('Failed to delete expense');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const handleRestoreTransaction = async (id: string) => {
+    try {
+      const res = await fetch(`/api/transactions/${id}/restore`, { method: 'POST' });
+      if (res.ok) {
+        showToast('Expense restored successfully');
+        refreshHomeData();
+      }
+    } catch (err) {
+      console.error('Failed to restore transaction', err);
+    }
   };
 
   return (
@@ -221,18 +320,50 @@ export function HomeClient({
               <TransactionItem
                 key={tx.id}
                 transaction={tx}
-                onEdit={() => {}}
-                onDelete={async (id) => {
-                  await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
-                  refreshHomeData();
-                }}
+                onEdit={handleOpenEdit}
+                onDelete={(_, fullTx) => setDeletingTransaction(fullTx || tx)}
               />
             ))}
           </div>
         )}
       </div>
 
-      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+      {/* Edit Transaction Dialog */}
+      <TransactionDialog
+        isOpen={isDialogOpen}
+        onClose={() => {
+          setIsDialogOpen(false);
+          setEditingTransaction(null);
+        }}
+        onSave={handleSaveTransaction}
+        categories={dialogCategories.length > 0 ? dialogCategories : categories}
+        initialData={editingTransaction}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmDeleteModal
+        isOpen={!!deletingTransaction}
+        onClose={() => setDeletingTransaction(null)}
+        onConfirm={handleConfirmDelete}
+        transaction={deletingTransaction}
+        loading={deleteLoading}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <Toast
+          message={toast.message}
+          onUndo={
+            toast.lastDeletedId
+              ? () => {
+                  handleRestoreTransaction(toast.lastDeletedId!);
+                  setToast(null);
+                }
+              : undefined
+          }
+          onClose={() => setToast(null)}
+        />
+      )}
     </div>
   );
 }

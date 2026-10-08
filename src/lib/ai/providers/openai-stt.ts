@@ -15,23 +15,37 @@ export class OpenAiSttProvider implements SttProvider {
     const arrayBuffer = await audioBlob.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Detect actual MIME type and matching file extension
-    const rawType = audioBlob.type || 'audio/webm';
-    const mimeType = rawType.split(';')[0].trim() || 'audio/webm';
-
+    // Normalize MIME type and extract correct file extension for OpenAI Whisper
+    const rawType = (audioBlob.type || '').split(';')[0].trim().toLowerCase();
+    
+    let mimeType = 'audio/webm';
     let ext = 'webm';
-    if (mimeType.includes('mp4') || mimeType.includes('m4a')) ext = 'm4a';
-    else if (mimeType.includes('wav')) ext = 'wav';
-    else if (mimeType.includes('ogg')) ext = 'ogg';
+
+    if (rawType.includes('mp4') || rawType.includes('m4a') || rawType.includes('aac') || rawType.includes('3gpp')) {
+      mimeType = 'audio/mp4';
+      ext = 'm4a';
+    } else if (rawType.includes('wav') || rawType.includes('wave')) {
+      mimeType = 'audio/wav';
+      ext = 'wav';
+    } else if (rawType.includes('ogg') || rawType.includes('opus')) {
+      mimeType = 'audio/ogg';
+      ext = 'ogg';
+    } else if (rawType.includes('mp3') || rawType.includes('mpeg')) {
+      mimeType = 'audio/mp3';
+      ext = 'mp3';
+    } else if (rawType.includes('webm')) {
+      mimeType = 'audio/webm';
+      ext = 'webm';
+    } else {
+      mimeType = 'audio/mp4';
+      ext = 'm4a';
+    }
 
     const filename = `audio.${ext}`;
-
-    const fileObj = typeof File !== 'undefined'
-      ? new File([buffer], filename, { type: mimeType })
-      : new Blob([buffer], { type: mimeType });
+    const blob = new Blob([buffer], { type: mimeType });
 
     const formData = new FormData();
-    formData.append('file', fileObj, filename);
+    formData.append('file', blob, filename);
     formData.append('model', model);
     if (opts?.languageHint) formData.append('language', opts.languageHint);
     if (opts?.prompt) formData.append('prompt', opts.prompt);

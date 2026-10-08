@@ -12,6 +12,28 @@ interface MicRecorderProps {
 
 const MAX_RECORDING_SECONDS = 10;
 
+function getBestSupportedMimeType(): string {
+  if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
+  
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/m4a',
+    'audio/aac',
+    'audio/ogg',
+    'audio/wav',
+  ];
+
+  for (const candidate of candidates) {
+    if (MediaRecorder.isTypeSupported(candidate)) {
+      return candidate;
+    }
+  }
+
+  return '';
+}
+
 export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -24,9 +46,17 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const recordingStartedAtRef = useRef<number>(0);
+  const isTouchRef = useRef<boolean>(false);
 
   const stopRecording = useCallback(async () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        if (typeof mediaRecorderRef.current.requestData === 'function') {
+          mediaRecorderRef.current.requestData();
+        }
+      } catch (e) {
+        // Ignore if requestData not supported in some browser versions
+      }
       mediaRecorderRef.current.stop();
     }
     if (timerRef.current) {
@@ -45,14 +75,10 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      let mimeType = 'audio/webm';
-      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-        mimeType = 'audio/webm;codecs=opus';
-      } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        mimeType = 'audio/mp4';
-      }
+      const mimeType = getBestSupportedMimeType();
 
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      const options = mimeType ? { mimeType } : undefined;
+      const mediaRecorder = new MediaRecorder(stream, options);
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (event) => {
@@ -63,10 +89,12 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
       mediaRecorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
-        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
 
-        if (audioBlob.size < 3000) {
-          setErrorMsg('Recording was too short. Please hold the mic button while speaking.');
+        const actualType = mediaRecorder.mimeType || mimeType || 'audio/webm';
+        const audioBlob = new Blob(audioChunksRef.current, { type: actualType });
+
+        if (audioBlob.size < 1000) {
+          setErrorMsg('Recording was too short or empty. Please hold the mic button while speaking.');
           setStatusText('Hold or tap to speak');
           return;
         }
@@ -75,7 +103,16 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
         setStatusText('Transcribing audio...');
 
         try {
-          const ext = mimeType.includes('mp4') ? 'm4a' : 'webm';
+          const lowerType = actualType.toLowerCase();
+          let ext = 'webm';
+          if (lowerType.includes('mp4') || lowerType.includes('m4a') || lowerType.includes('aac') || lowerType.includes('3gpp')) {
+            ext = 'm4a';
+          } else if (lowerType.includes('wav')) {
+            ext = 'wav';
+          } else if (lowerType.includes('ogg')) {
+            ext = 'ogg';
+          }
+
           const durationSeconds = Math.max(1, Math.ceil((Date.now() - recordingStartedAtRef.current) / 1000));
           const formData = new FormData();
           formData.append('file', audioBlob, `speech.${ext}`);
@@ -172,6 +209,26 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
     }
   };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    isTouchRef.current = true;
+    startRecording();
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    e.preventDefault();
+    stopRecording();
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (isTouchRef.current) return;
+    startRecording();
+  };
+
+  const handleMouseUp = (e: React.MouseEvent) => {
+    if (isTouchRef.current) return;
+    stopRecording();
+  };
+
   return (
     <div className="flex flex-col items-center space-y-5 w-full max-w-md mx-auto">
       {/* Error Message */}
@@ -191,12 +248,12 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
         <button
           type="button"
-          onMouseDown={startRecording}
-          onMouseUp={stopRecording}
-          onTouchStart={startRecording}
-          onTouchEnd={stopRecording}
+          onMouseDown={handleMouseDown}
+          onMouseUp={handleMouseUp}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
           disabled={disabled || isProcessing}
-          className={`relative group h-28 w-28 rounded-full border transition-all duration-200 flex flex-col items-center justify-center cursor-pointer shadow-xl ${
+          className={`relative group h-28 w-28 rounded-full border transition-all duration-200 flex flex-col items-center justify-center cursor-pointer shadow-xl select-none ${
             isRecording
               ? 'mic-active-gradient border-red-400 scale-[1.03] shadow-red-500/25'
               : isProcessing
@@ -204,7 +261,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
               : 'mic-gradient border-brand-400/25 shadow-brand-500/20 hover:scale-[1.03] active:scale-[0.98]'
           }`}
         >
-          <div className="h-full w-full rounded-full bg-slate-950/10 flex flex-col items-center justify-center space-y-1 text-slate-950">
+          <div className="h-full w-full rounded-full bg-slate-950/10 flex flex-col items-center justify-center space-y-1 text-slate-950 pointer-events-none">
             {isProcessing ? (
               <Loader2 className="h-9 w-9 text-white animate-spin" />
             ) : isRecording ? (

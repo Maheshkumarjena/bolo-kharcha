@@ -27,7 +27,7 @@ import {
 interface TransactionItemProps {
   transaction: any;
   onEdit: (tx: any) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: string, tx?: any) => void;
 }
 
 const CATEGORY_ICON_MAP: Record<string, React.ElementType> = {
@@ -108,23 +108,31 @@ export const TransactionItem = React.memo(function TransactionItem({ transaction
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <div className={`text-sm font-black ${isIncome ? 'text-emerald-300' : 'text-slate-100'}`}>
           {isIncome ? '+' : '-'}{formatINR(transaction.amount)}
         </div>
 
-        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <button
-            onClick={() => onEdit(transaction)}
-            className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-800 hover:text-white"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(transaction);
+            }}
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white active:scale-95"
             title="Edit expense"
+            aria-label="Edit expense"
           >
             <Edit2 className="h-4 w-4" />
           </button>
           <button
-            onClick={() => onDelete(transaction.id)}
-            className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-red-500/10 hover:text-red-300"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(transaction.id, transaction);
+            }}
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-500/15 hover:text-red-400 active:scale-95"
             title="Delete expense"
+            aria-label="Delete expense"
           >
             <Trash2 className="h-4 w-4" />
           </button>

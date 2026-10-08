@@ -14,6 +14,11 @@ const TransactionDialog = dynamic(
   { ssr: false },
 );
 
+const ConfirmDeleteModal = dynamic(
+  () => import('@/components/transactions/ConfirmDeleteModal').then((mod) => mod.ConfirmDeleteModal),
+  { ssr: false },
+);
+
 interface TransactionsClientProps {
   initialTransactions: any[];
   initialCategories: any[];
@@ -51,6 +56,8 @@ export function TransactionsClient({
   // Dialog & Toast state
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<any | null>(null);
+  const [deletingTransaction, setDeletingTransaction] = useState<any | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [toast, setToast] = useState<{ message: string; lastDeletedId?: string } | null>(null);
   const didHydrateRef = useRef(false);
 
@@ -148,8 +155,11 @@ export function TransactionsClient({
     fetchTransactions();
   }, [editingTransaction, fetchTransactions]);
 
-  const handleDeleteTransaction = useCallback(async (id: string) => {
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deletingTransaction) return;
+    setDeleteLoading(true);
     try {
+      const id = deletingTransaction.id;
       const res = await fetch(`/api/transactions/${id}`, {
         method: 'DELETE',
       });
@@ -158,12 +168,15 @@ export function TransactionsClient({
           message: 'Transaction deleted',
           lastDeletedId: id,
         });
+        setDeletingTransaction(null);
         fetchTransactions();
       }
     } catch (err) {
       console.error('Failed to delete transaction', err);
+    } finally {
+      setDeleteLoading(false);
     }
-  }, [fetchTransactions]);
+  }, [deletingTransaction, fetchTransactions]);
 
   const handleRestoreTransaction = useCallback(async (id: string) => {
     try {
@@ -309,7 +322,7 @@ export function TransactionsClient({
                 setEditingTransaction(t);
                 setIsDialogOpen(true);
               }}
-              onDelete={handleDeleteTransaction}
+              onDelete={(_, fullTx) => setDeletingTransaction(fullTx || tx)}
             />
           ))}
         </div>
@@ -349,6 +362,15 @@ export function TransactionsClient({
         onSave={handleSaveTransaction}
         categories={categories}
         initialData={editingTransaction}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmDeleteModal
+        isOpen={!!deletingTransaction}
+        onClose={() => setDeletingTransaction(null)}
+        onConfirm={handleConfirmDelete}
+        transaction={deletingTransaction}
+        loading={deleteLoading}
       />
 
       {/* Undo Toast */}
