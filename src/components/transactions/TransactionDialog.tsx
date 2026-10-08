@@ -102,24 +102,27 @@ export function TransactionDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Mobile Swipe Handle Pill */}
+        <div className="w-12 h-1 bg-slate-700/60 rounded-full mx-auto my-2 shrink-0 sm:hidden" />
+
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/50">
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            {initialData ? <Edit2 className="h-5 w-5 text-brand-400" /> : <Plus className="h-5 w-5 text-brand-400" />}
-            {initialData ? 'Edit Transaction' : 'Add New Transaction'}
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-800 bg-slate-900/50 shrink-0">
+          <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            {initialData ? <Edit2 className="h-4 sm:h-5 w-4 sm:w-5 text-brand-400" /> : <Plus className="h-4 sm:h-5 w-4 sm:w-5 text-brand-400" />}
+            {initialData ? 'Edit Expense' : 'Add New Expense'}
           </h3>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
           {errorMsg && (
             <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
               {errorMsg}
