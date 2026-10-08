@@ -38,7 +38,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [textInput, setTextInput] = useState('');
-  const [statusText, setStatusText] = useState<string>('Hold or tap to speak');
+  const [statusText, setStatusText] = useState<string>('Tap mic to start recording');
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -46,7 +46,6 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const recordingStartedAtRef = useRef<number>(0);
-  const isTouchRef = useRef<boolean>(false);
 
   const stopRecording = useCallback(async () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -68,7 +67,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
   const startRecording = useCallback(async () => {
     setErrorMsg(null);
-    setStatusText('Listening...');
+    setStatusText('Listening... Tap mic to stop & send');
     setRecordingTime(0);
     audioChunksRef.current = [];
     recordingStartedAtRef.current = Date.now();
@@ -93,9 +92,9 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
         const actualType = mediaRecorder.mimeType || mimeType || 'audio/webm';
         const audioBlob = new Blob(audioChunksRef.current, { type: actualType });
 
-        if (audioBlob.size < 1000) {
-          setErrorMsg('Recording was too short or empty. Please hold the mic button while speaking.');
-          setStatusText('Hold or tap to speak');
+        if (audioBlob.size < 800) {
+          setErrorMsg('Recording was too short or empty. Tap mic to try again.');
+          setStatusText('Tap mic to start recording');
           return;
         }
 
@@ -139,7 +138,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
           setErrorMsg(err.message || 'Transcription error occurred');
         } finally {
           setIsProcessing(false);
-          setStatusText('Hold or tap to speak');
+          setStatusText('Tap mic to start recording');
         }
       };
 
@@ -156,39 +155,33 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
         });
       }, 1000);
     } catch (err: any) {
+      console.error('Mic error:', err);
       setErrorMsg('Microphone access denied or not available.');
       setStatusText('Mic unavailable');
     }
   }, [stopRecording, onTranscript]);
+
+  const handleToggleRecording = () => {
+    if (disabled || isProcessing) return;
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
 
   // Spacebar Desktop Shortcut
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !e.repeat && document.activeElement?.tagName !== 'INPUT') {
         e.preventDefault();
-        if (!isRecording && !isProcessing) {
-          startRecording();
-        }
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT') {
-        e.preventDefault();
-        if (isRecording) {
-          stopRecording();
-        }
+        handleToggleRecording();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-    };
-  }, [isRecording, isProcessing, startRecording, stopRecording]);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isRecording, isProcessing, handleToggleRecording]);
 
   const handleTextSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,79 +198,57 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
       setErrorMsg(err.message || 'Failed to process text');
     } finally {
       setIsProcessing(false);
-      setStatusText('Hold or tap to speak');
+      setStatusText('Tap mic to start recording');
     }
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    isTouchRef.current = true;
-    startRecording();
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    e.preventDefault();
-    stopRecording();
-  };
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (isTouchRef.current) return;
-    startRecording();
-  };
-
-  const handleMouseUp = (e: React.MouseEvent) => {
-    if (isTouchRef.current) return;
-    stopRecording();
   };
 
   return (
     <div className="flex flex-col items-center space-y-5 w-full max-w-md mx-auto">
       {/* Error Message */}
       {errorMsg && (
-        <div className="w-full p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 shrink-0" />
+        <div className="w-full p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Mic Button & Waveform Container */}
+      {/* Mic Toggle Button & Waveform Container */}
       <div className="flex flex-col items-center justify-center relative py-2">
         {/* Pulsing Waveform Ring when recording */}
         {isRecording && (
-          <div className="absolute h-40 w-40 rounded-full bg-red-500/15 animate-pulse-wave pointer-events-none" />
+          <div className="absolute h-40 w-40 rounded-full bg-red-500/20 animate-ping pointer-events-none" />
         )}
 
         <button
           type="button"
-          onMouseDown={handleMouseDown}
-          onMouseUp={handleMouseUp}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
+          onClick={handleToggleRecording}
           disabled={disabled || isProcessing}
+          aria-label={isRecording ? 'Stop recording' : 'Start recording'}
           className={`relative group h-28 w-28 rounded-full border transition-all duration-200 flex flex-col items-center justify-center cursor-pointer shadow-xl select-none ${
             isRecording
-              ? 'mic-active-gradient border-red-400 scale-[1.03] shadow-red-500/25'
+              ? 'bg-red-500/20 border-red-500 scale-105 shadow-red-500/30'
               : isProcessing
               ? 'bg-slate-900 border-brand-500/40 opacity-80'
-              : 'mic-gradient border-brand-400/25 shadow-brand-500/20 hover:scale-[1.03] active:scale-[0.98]'
+              : 'mic-gradient border-brand-400/30 shadow-brand-500/20 hover:scale-105 active:scale-95'
           }`}
         >
-          <div className="h-full w-full rounded-full bg-slate-950/10 flex flex-col items-center justify-center space-y-1 text-slate-950 pointer-events-none">
+          <div className="h-full w-full rounded-full flex flex-col items-center justify-center space-y-1 text-slate-950 pointer-events-none">
             {isProcessing ? (
-              <Loader2 className="h-9 w-9 text-white animate-spin" />
+              <Loader2 className="h-9 w-9 text-brand-400 animate-spin" />
             ) : isRecording ? (
-              <Square className="h-9 w-9 fill-white text-white animate-pulse" />
+              <Square className="h-9 w-9 fill-red-400 text-red-400 animate-pulse" />
             ) : (
               <Mic className="h-9 w-9 stroke-[2.5] text-slate-950 transition-transform group-hover:scale-105" />
             )}
-            <span className="text-[10px] font-black uppercase text-slate-950">
-              {isRecording ? `${recordingTime}s` : isProcessing ? 'Working' : 'Speak'}
+            <span className={`text-[10px] font-black uppercase tracking-wider ${isRecording ? 'text-red-400' : isProcessing ? 'text-brand-400' : 'text-slate-950'}`}>
+              {isRecording ? `${recordingTime}s` : isProcessing ? 'Working' : 'Tap Mic'}
             </span>
           </div>
         </button>
 
         {/* Status text */}
         <p className="text-xs font-semibold text-slate-300 mt-3 flex items-center gap-1.5">
-          {isRecording && <span className="h-2 w-2 rounded-full bg-red-500 animate-ping" />}
+          {isRecording && <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-ping" />}
           {statusText}
         </p>
       </div>
@@ -287,7 +258,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
         <kbd className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300 text-[10px] font-mono">
           Space
         </kbd>
-        <span>Hold spacebar anywhere to record</span>
+        <span>Press spacebar to toggle recording</span>
       </div>
 
       {/* Text Fallback Box */}

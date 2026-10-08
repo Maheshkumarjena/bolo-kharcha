@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getStt } from '@/lib/ai/providers';
 import { OpenAiSttProvider } from '@/lib/ai/providers/openai-stt';
+import { GeminiSttProvider } from '@/lib/ai/providers/gemini-stt';
 import { getClientIp, hashGuestKey } from '@/lib/request-identity';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -131,29 +132,44 @@ export async function POST(request: NextRequest) {
     }
 
     const stt = getStt();
-    let result: { text: string; ms: number };
+    let result: { text: string; ms: number } = { text: '', ms: 0 };
     let usedProvider = stt.name;
+    const promptText = 'Hinglish expense tracker audio. Transcribe numbers as digits (40, 15, 100, 50, 20) or Roman Hinglish (chalis, pandra, chai, breakfast, auto, rickshaw, sabzi, recharge, UPI, rupees, ₹). Example: 40 ka breakfast aur 15 ka chai.';
 
     try {
-      result = await stt.transcribe(file, {
-        prompt: 'Hinglish expense tracker audio. Transcribe numbers as digits (40, 15, 100, 50, 20) or Roman Hinglish (chalis, pandra, chai, breakfast, auto, rickshaw, sabzi, recharge, UPI, rupees, ₹). Example: 40 ka breakfast aur 15 ka chai.',
-      });
+      result = await stt.transcribe(file, { prompt: promptText });
     } catch (primaryErr: any) {
       console.warn(`Primary STT provider (${stt.name}) failed:`, primaryErr?.message);
       
-      if (process.env.OPENAI_API_KEY && stt.name !== 'openai') {
+      let fallbackSuccess = false;
+
+      // Try Gemini fallback if available
+      if (process.env.GEMINI_API_KEY && stt.name !== 'gemini') {
         try {
-          console.warn('Attempting OpenAI (gpt-4o-mini-transcribe) STT fallback...');
-          const fallback = new OpenAiSttProvider();
-          result = await fallback.transcribe(file, {
-            prompt: 'Hinglish expense tracker audio. Transcribe numbers as digits (40, 15, 100, 50, 20) or Roman Hinglish (chalis, pandra, chai, breakfast, auto, rickshaw, sabzi, recharge, UPI, rupees, ₹). Example: 40 ka breakfast aur 15 ka chai.',
-          });
-          usedProvider = 'openai';
-        } catch (fallbackErr: any) {
-          console.error('OpenAI STT fallback failed:', fallbackErr?.message);
-          throw primaryErr;
+          console.warn('Attempting Gemini STT fallback...');
+          const fallback = new GeminiSttProvider();
+          result = await fallback.transcribe(file, { prompt: promptText });
+          usedProvider = 'gemini';
+          fallbackSuccess = true;
+        } catch (geminiErr: any) {
+          console.warn('Gemini STT fallback failed:', geminiErr?.message);
         }
-      } else {
+      }
+
+      // Try OpenAI fallback if Gemini wasn't used/available or failed
+      if (!fallbackSuccess && process.env.OPENAI_API_KEY && stt.name !== 'openai') {
+        try {
+          console.warn('Attempting OpenAI STT fallback...');
+          const fallback = new OpenAiSttProvider();
+          result = await fallback.transcribe(file, { prompt: promptText });
+          usedProvider = 'openai';
+          fallbackSuccess = true;
+        } catch (openaiErr: any) {
+          console.error('OpenAI STT fallback failed:', openaiErr?.message);
+        }
+      }
+
+      if (!fallbackSuccess) {
         throw primaryErr;
       }
     }
