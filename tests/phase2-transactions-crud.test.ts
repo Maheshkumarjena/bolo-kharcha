@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { CreateTransactionSchema, UpdateTransactionSchema, TransactionFilterSchema } from '../src/lib/schemas/transaction';
 import { formatINR } from '../src/lib/money';
+import { findBestCategoryMatch } from '../src/lib/category-matcher';
+import { DEFAULT_CATEGORIES } from '../src/lib/categories-default';
 
 describe('Phase 2 - Transactions Validation & Utilities', () => {
   it('should validate a valid transaction input', () => {
@@ -67,5 +69,19 @@ describe('Phase 2 - Transactions Validation & Utilities', () => {
       expect(result.data.limit).toBe(10);
       expect(result.data.payment).toBe('upi');
     }
+  });
+
+  it('should infer a parent and subcategory for old uncategorized transactions', () => {
+    const match = findBestCategoryMatch('chai aur breakfast upi', DEFAULT_CATEGORIES, 'expense');
+
+    expect(match?.category.slug).toBe('food');
+    expect(['tea-coffee', 'breakfast']).toContain(match?.subcategory?.slug);
+  });
+
+  it('should support fuzzy singular category wording during backfill', () => {
+    const match = findBestCategoryMatch('cloth health care', DEFAULT_CATEGORIES, 'expense');
+
+    expect(match?.category.slug).toBe('shopping');
+    expect(match?.subcategory?.slug).toBe('clothes');
   });
 });

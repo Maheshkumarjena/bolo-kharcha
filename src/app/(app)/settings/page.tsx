@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Settings, Shield, Download, Trash2, CheckCircle2, AlertTriangle, Save, Loader2 } from 'lucide-react';
+import { Settings, Shield, Download, Trash2, CheckCircle2, AlertTriangle, Save, Loader2, Wand2 } from 'lucide-react';
 
 export default function SettingsPage() {
   const [profile, setProfile] = useState<any | null>(null);
@@ -13,6 +13,7 @@ export default function SettingsPage() {
   const [defaultPaymentMethod, setDefaultPaymentMethod] = useState('upi');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [backfilling, setBackfilling] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Delete modal state
@@ -81,6 +82,36 @@ export default function SettingsPage() {
       console.error('Failed to delete account', err);
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleBackfillCategories = async () => {
+    setBackfilling(true);
+    setToastMsg(null);
+
+    try {
+      const res = await fetch('/api/transactions/backfill-categories', { method: 'POST' });
+      const json = await res.json();
+
+      if (!res.ok) {
+        setToastMsg(json.error?.message || 'Could not fix old categories right now.');
+        return;
+      }
+
+      const updated = Number(json.data?.updated || 0);
+      const scanned = Number(json.data?.scanned || 0);
+      setToastMsg(
+        updated > 0
+          ? `Fixed ${updated} old uncategorized ${updated === 1 ? 'entry' : 'entries'}.`
+          : scanned > 0
+            ? 'Checked old entries. No confident category matches found.'
+            : 'No uncategorized entries found.'
+      );
+    } catch (err) {
+      console.error('Failed to backfill categories', err);
+      setToastMsg('Could not fix old categories right now.');
+    } finally {
+      setBackfilling(false);
     }
   };
 
@@ -189,6 +220,24 @@ export default function SettingsPage() {
             <p className="text-xs text-slate-400 leading-relaxed">
               Your voice audio clips are processed in real-time by third-party AI providers (Groq Whisper / OpenAI) to extract money amounts and categories. Audio files are never permanently stored on our servers. You can export or permanently delete your account data at any time below.
             </p>
+          </div>
+
+          <div className="p-5 rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-slate-200 text-sm font-bold">
+                  <Wand2 className="h-4 w-4 text-brand-400" />
+                  <span>Fix Old Categories</span>
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Match older uncategorized entries against your category keywords and save real category IDs.
+                </p>
+              </div>
+              <Button type="button" variant="outline" onClick={handleBackfillCategories} disabled={backfilling}>
+                {backfilling ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Wand2 className="h-4 w-4 mr-2" />}
+                {backfilling ? 'Fixing...' : 'Run Fix'}
+              </Button>
+            </div>
           </div>
 
           {/* Data Export & Account Deletion */}

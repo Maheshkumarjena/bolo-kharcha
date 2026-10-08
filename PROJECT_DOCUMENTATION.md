@@ -190,6 +190,11 @@ supabase/migrations/20261008000000_voice_usage_limits.sql
   - prevents invalid fallback IDs from being persisted
 - Display fallback for old uncategorized rows:
   - existing rows with missing `category_id` can still render sensible category labels based on description keywords
+- Historical category repair:
+  - Settings includes a one-click "Fix Old Categories" action
+  - it scans older uncategorized transactions for the signed-in user
+  - it matches description, merchant, and raw transcript against category keywords
+  - it persists real `category_id` and `subcategory_id` values instead of only masking them in the UI
 - Voice parse route now uses map-based category lookups instead of repeated array scans.
 - Voice logs are stored in `voice_logs` with provider metadata and timing fields.
 - Non-expense speech/text is discarded without clarification. General questions, greetings, people/politics, jokes, or unrelated commands return no items and do not open the confirmation flow.
@@ -369,7 +374,7 @@ The dashboard chart library remains split out of the first route chunk.
 | PWA offline mode | Manifest exists | Add service worker caching and IndexedDB outbox for offline voice/text expense capture |
 | Supabase Realtime | Not wired | Add realtime subscriptions for multi-device transaction/category/budget updates |
 | Voice query agent | Voice logging works | Add `/api/voice/query` for natural language financial questions |
-| Historical category backfill | UI can infer old missing categories | Add one-time script/migration to update old `category_id`/`subcategory_id` values in the database |
+| Historical category backfill | In-app repair action exists in Settings | Add optional scheduled/admin batch job if very large datasets exceed the per-run limit |
 | Analytics fast path | RPC migration exists | Must be applied in Supabase for fastest dashboard/Home totals |
 | Voice quota fast path | DB quota migration exists | Must be applied before production so voice limits persist across server restarts |
 | Web Speech API instant mode | Hooks/provider path exist | Browser support is limited and needs stronger script normalization |
@@ -393,14 +398,14 @@ Latest test suite:
 
 ```text
 tests/phase1-auth-rls.test.ts                  4 tests
-tests/phase2-transactions-crud.test.ts         5 tests
+tests/phase2-transactions-crud.test.ts         7 tests
 tests/phase3-voice-core.test.ts                5 tests
 tests/phase4-evals.test.ts                     1 test, 60 golden utterances
 tests/phase5-dashboard-budgets-export.test.ts  3 tests
 tests/phase6-settings-categories-pwa.test.ts   3 tests
 
 Test files: 6 passed
-Tests:      21 passed
+Tests:      23 passed
 ```
 
 Golden utterance evaluation currently reports:
@@ -419,38 +424,33 @@ Transaction type acc:   102%
 
 ## 7. Future Roadmap
 
-1. **Historical Category Backfill**
-   - Add a script or migration that scans old uncategorized transactions.
-   - Match descriptions against default/user category keywords.
-   - Persist real `category_id` and `subcategory_id` values.
-
-2. **Conversational Voice Query Engine**
+1. **Conversational Voice Query Engine**
    - Add `/api/voice/query`.
    - Support questions such as:
      - "is mahine chai pe kitna kharcha hua?"
      - "compare this week with last week"
    - Use safe query tools/RPCs rather than arbitrary SQL generation.
 
-3. **Full Offline PWA Mode**
+2. **Full Offline PWA Mode**
    - Add service worker caching.
    - Store offline text/audio entries in IndexedDB.
    - Sync when connectivity returns.
 
-4. **Realtime Sync**
+3. **Realtime Sync**
    - Use Supabase Realtime for transactions, budgets, and categories.
    - Keep multiple tabs/devices in sync.
 
-5. **Receipt OCR**
+4. **Receipt OCR**
    - Add image upload.
    - Extract merchant, total, date, line items, and tax from receipts.
 
-6. **WhatsApp/Telegram Bot**
+5. **WhatsApp/Telegram Bot**
    - Add webhook endpoints for voice notes and quick text expense logging.
 
-7. **Regional Language Expansion**
+6. **Regional Language Expansion**
    - Extend prompts and eval datasets for Indian languages beyond Hindi/Hinglish.
 
-8. **Shared Wallets**
+7. **Shared Wallets**
    - Add group ledgers, split expenses, and settlement summaries.
 
 ---

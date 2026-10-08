@@ -4,6 +4,7 @@ import React from 'react';
 import { formatINR } from '@/lib/money';
 import { formatFriendlyDate } from '@/lib/dates';
 import { DEFAULT_CATEGORIES } from '@/lib/categories-default';
+import { findBestCategoryMatch } from '@/lib/category-matcher';
 import {
   Briefcase,
   Car,
@@ -45,51 +46,12 @@ const CATEGORY_ICON_MAP: Record<string, React.ElementType> = {
 };
 
 function inferCategoryFromDescription(description: string | null | undefined, type: 'expense' | 'income') {
-  const text = (description || '').toLowerCase().trim();
-  if (!text) return null;
-
-  let bestMatch: any = null;
-  let bestScore = 0;
-
-  for (const category of DEFAULT_CATEGORIES) {
-    if (category.kind !== type) continue;
-
-    let score = 0;
-    const name = category.name.toLowerCase();
-    const slug = category.slug.toLowerCase();
-
-    if (text === name || text === slug) {
-      score += 100;
-    } else if (text.includes(name) || text.includes(slug)) {
-      score += 50;
-    } else if (name.includes(text) || slug.includes(text)) {
-      score += 30;
-    }
-
-    for (const keyword of category.keywords || []) {
-      const normalizedKeyword = keyword.toLowerCase();
-      if (text === normalizedKeyword) {
-        score += 90;
-      } else if (text.includes(normalizedKeyword) || normalizedKeyword.includes(text)) {
-        score += 40;
-      }
-    }
-
-    if (score > bestScore) {
-      bestMatch = category;
-      bestScore = score;
-    }
-  }
-
-  if (!bestMatch || bestScore < 30) return null;
-
-  const parent = bestMatch.parent_id
-    ? DEFAULT_CATEGORIES.find((category) => category.id === bestMatch.parent_id)
-    : bestMatch;
+  const match = findBestCategoryMatch(description, DEFAULT_CATEGORIES, type);
+  if (!match) return null;
 
   return {
-    name: bestMatch.parent_id ? bestMatch.name : parent?.name,
-    parentSlug: parent?.slug || bestMatch.slug,
+    name: match.subcategory?.name || match.category.name,
+    parentSlug: match.category.slug,
   };
 }
 
