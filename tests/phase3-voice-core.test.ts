@@ -3,6 +3,7 @@ import { buildParserSystemPrompt } from '../src/lib/ai/parser-prompt';
 import { postProcessParsedResult } from '../src/lib/ai/postprocess';
 import { MockLlmProvider } from '../src/lib/ai/providers/mock-llm';
 import { getTodayIST, getWeekdayIST } from '../src/lib/dates';
+import { hasExpenseIntent } from '../src/lib/ai/expense-intent';
 
 describe('Phase 3 - Voice Core Parsing & Acceptance Tests', () => {
   const todayIST = getTodayIST();
@@ -72,5 +73,36 @@ describe('Phase 3 - Voice Core Parsing & Acceptance Tests', () => {
 
     const processed = postProcessParsedResult(rawResult, mockCategories, todayIST);
     expect(processed.items[0].date).toBe(todayIST);
+  });
+
+  it('should discard unrelated speech without asking for clarification', async () => {
+    expect(hasExpenseIntent('Who is Narendra Modi and who is Amit Sahar?')).toBe(false);
+    expect(hasExpenseIntent('auto me baitha hu')).toBe(false);
+
+    const mockLlm = new MockLlmProvider();
+    const result = await mockLlm.parseExpenses({
+      transcript: 'Who is Narendra Modi and who is Amit Sahar?',
+      categoriesFormatted: '- food: Food & Dining',
+      allowedCategories: mockCategories,
+      todayIST,
+      weekdayIST,
+    });
+
+    expect(result.parsed.items).toHaveLength(0);
+    expect(result.parsed.needs_clarification).toBeNull();
+  });
+
+  it('should still ask clarification for incomplete expense-like speech', async () => {
+    const mockLlm = new MockLlmProvider();
+    const result = await mockLlm.parseExpenses({
+      transcript: 'aaj 40 rupees kharch ho gaye',
+      categoriesFormatted: '- food: Food & Dining',
+      allowedCategories: mockCategories,
+      todayIST,
+      weekdayIST,
+    });
+
+    expect(result.parsed.items).toHaveLength(0);
+    expect(result.parsed.needs_clarification).toBeTruthy();
   });
 });

@@ -10,6 +10,8 @@ interface MicRecorderProps {
   disabled?: boolean;
 }
 
+const MAX_RECORDING_SECONDS = 10;
+
 export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -21,6 +23,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const recordingStartedAtRef = useRef<number>(0);
 
   const stopRecording = useCallback(async () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -38,6 +41,7 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
     setStatusText('Listening...');
     setRecordingTime(0);
     audioChunksRef.current = [];
+    recordingStartedAtRef.current = Date.now();
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -72,8 +76,10 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
         try {
           const ext = mimeType.includes('mp4') ? 'm4a' : 'webm';
+          const durationSeconds = Math.max(1, Math.ceil((Date.now() - recordingStartedAtRef.current) / 1000));
           const formData = new FormData();
           formData.append('file', audioBlob, `speech.${ext}`);
+          formData.append('duration_seconds', String(durationSeconds));
 
           const res = await fetch('/api/voice/transcribe', {
             method: 'POST',
@@ -105,9 +111,9 @@ export function MicRecorder({ onTranscript, disabled = false }: MicRecorderProps
 
       timerRef.current = setInterval(() => {
         setRecordingTime((t) => {
-          if (t >= 29) {
+          if (t >= MAX_RECORDING_SECONDS - 1) {
             stopRecording();
-            return 30;
+            return MAX_RECORDING_SECONDS;
           }
           return t + 1;
         });

@@ -106,6 +106,14 @@ export function HomeClient({
       throw new Error(json.error?.message || 'Failed to parse voice transcript');
     }
 
+    if (json.data?.discarded || ((json.data?.items || []).length === 0 && !json.data?.needs_clarification)) {
+      setToast('No expense detected. Try saying an amount and item, like "40 ka chai".');
+      setTranscript(null);
+      setParsedItems(null);
+      setNeedsClarification(null);
+      return;
+    }
+
     setTranscript(spokenText);
     setParsedItems(json.data.items || []);
     setNeedsClarification(json.data.needs_clarification || null);

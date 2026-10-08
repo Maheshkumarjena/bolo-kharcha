@@ -210,6 +210,27 @@ export type Database = {
         }
         Relationships: []
       }
+      voice_usage_events: {
+        Row: {
+          id: string
+          user_id: string | null
+          guest_key: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string | null
+          guest_key?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string | null
+          guest_key?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -219,6 +240,14 @@ export type Database = {
         Args: {
           p_from: string
           p_to: string
+        }
+        Returns: Json
+      }
+      check_and_record_voice_usage: {
+        Args: {
+          p_guest_key?: string | null
+          p_authenticated_daily_limit?: number
+          p_guest_weekly_limit?: number
         }
         Returns: Json
       }

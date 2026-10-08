@@ -1,194 +1,458 @@
-# 🎙️ Bolo-Kharcha — Technical & Feature Documentation
+# Bolo-Kharcha - Technical & Feature Documentation
 
-> **AI Voice Expense Tracker for India**  
-> *“Say it once. It’s logged. No typing, no forgetting.”*
+> **AI voice-first expense tracker for India**  
+> "Say it once. Review it. Done."
 
 ---
 
-## 📋 Table of Contents
+## Table Of Contents
+
 1. [Executive Summary](#1-executive-summary)
 2. [Architecture Overview](#2-architecture-overview)
-3. [Detailed Implemented Features](#3-detailed-implemented-features)
-   - [3.1 Phase 1: Authentication, Profiles & Row-Level Security (RLS)](#31-phase-1-authentication-profiles--row-level-security-rls)
-   - [3.2 Phase 2: Transaction Management & Financial Formatting](#32-phase-2-transaction-management--financial-formatting)
-   - [3.3 Phase 3: AI Voice Core & Multi-Provider Engine](#33-phase-3-ai-voice-core--multi-provider-engine)
-   - [3.4 Phase 4: Golden Utterance Evaluation Suite](#34-phase-4-golden-utterance-evaluation-suite)
-   - [3.5 Phase 5: Analytics Dashboard, Budgets & CSV Export](#35-phase-5-analytics-dashboard-budgets--csv-export)
-   - [3.6 Phase 6: Category Management, Profile Settings & PWA](#36-phase-6-category-management-profile-settings--pwa)
-4. [Partially Implemented & Technical Limitations](#4-partially-implemented--technical-limitations)
-5. [Automated Test Suite & Verification Results](#5-automated-test-suite--verification-results)
-6. [Future Works & Product Roadmap (Phase 7+)](#6-future-works--product-roadmap-phase-7)
+3. [Implemented Features](#3-implemented-features)
+4. [Performance And UX Optimizations](#4-performance-and-ux-optimizations)
+5. [Partially Implemented And Technical Limitations](#5-partially-implemented-and-technical-limitations)
+6. [Automated Test Suite And Verification](#6-automated-test-suite-and-verification)
+7. [Future Roadmap](#7-future-roadmap)
 
 ---
 
 ## 1. Executive Summary
 
-**Bolo-Kharcha** is a web-first expense tracker designed for Indian users. Traditional expense tracking apps fail in India because daily spending consists of frequent, small-ticket transactions (chai, auto fare, tiffin, local market) often done via UPI or cash. Typing every item manually creates high friction.
+**Bolo-Kharcha** is a web-first expense tracker designed for Indian users who log frequent daily spending such as chai, breakfast, auto rides, groceries, UPI payments, and local cash expenses.
 
-Bolo-Kharcha solves this by making **natural voice input the primary interaction pattern**. Users speak in natural Hinglish, Hindi, or English (e.g., *"aaj 40 ka breakfast aur 15 ka chai, gpay se"*). The system automatically transcribes, extracts multi-item expenses, resolves relative Indian dates (aaj, kal, parso, pichle somvar), categorizes spending against user-defined taxonomies, maps payment modes, and stores structured entries.
+The core product goal is to remove typing friction. Users can speak naturally in Hinglish, Hindi, or English, for example:
+
+```text
+aaj 40 ka breakfast aur 15 ka chai, gpay se
+```
+
+The app transcribes speech, parses one or more expenses, resolves Indian relative dates, maps categories and subcategories, assigns payment method, and stores structured transactions.
+
+The current implementation includes:
+
+- Supabase authentication and row-level security.
+- Transaction CRUD with pagination, filters, soft delete, and restore.
+- Voice transcription and LLM-based parsing with fallback providers.
+- Production voice quota protection for STT/API cost control.
+- Category and budget management.
+- Analytics dashboard with category and daily trend charts.
+- CSV export.
+- PWA manifest.
+- Golden utterance evaluation suite.
+- Server-rendered initial Home, Transactions, and Dashboard data for faster first-page transitions.
+- Minimal, faster UI redesign with route prefetching and lazy-loaded heavy components.
 
 ---
 
 ## 2. Architecture Overview
 
+```text
+Client Layer - Next.js 14 App Router
+  - App shell and navigation
+  - Home voice capture flow
+  - Transactions, dashboard, budgets, categories, settings
+  - Client components only where interactivity is required
+  - Route prefetching for faster page transitions
+  - Lazy-loaded confirmation cards, charts, and transaction dialog
+
+Server Rendering Layer
+  - Home SSR initial recent transactions and monthly/today totals
+  - Transactions SSR initial transaction page and category filters
+  - Dashboard SSR initial monthly summary
+  - Static/lightweight shared layout with no Supabase round trip
+
+API Layer - Next.js Route Handlers
+  - /api/voice/transcribe
+  - /api/voice/parse
+  - /api/transactions
+  - /api/categories
+  - /api/budgets
+  - /api/summary
+  - /api/export
+  - /api/profile
+
+AI Layer
+  - STT providers: Groq Whisper, OpenAI Whisper, Gemini STT placeholder/provider path
+  - LLM providers: Groq, Gemini, OpenAI, Mock provider for evals/tests
+  - Post-processing for category, subcategory, date, amount, and payment normalization
+
+Database And Auth Layer - Supabase Postgres
+  - auth.users
+  - profiles
+  - categories
+  - transactions
+  - budgets
+  - voice_logs
+  - voice_usage_events
+  - Row-Level Security on user-owned data
+  - Summary RPC and performance indexes
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                          Client Layer (Next.js 14)                          │
-│                                                                             │
-│   MicRecorder (MediaRecorder API) ──► Audio Blob (webm/opus ≤30s)          │
-│   Text Box Fallback                ──► Raw Utterance Text                   │
-│   ConfirmCards UI                  ◄── Parsed Zod JSON                      │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │
-                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                        Server Layer (Next.js API Routes)                    │
-│                                                                             │
-│  ┌───────────────────────┐   ┌───────────────────────────────────────────┐  │
-│  │ /api/voice/transcribe │──►│ Groq Whisper / OpenAI Whisper / Web Speech│  │
-│  └───────────────────────┘   └───────────────────────────────────────────┘  │
-│                                                   │                         │
-│  ┌───────────────────────┐   ┌────────────────────▼──────────────────────┐  │
-│  │ /api/voice/parse      │──►│ Groq Llama3 / Gemini 1.5 / GPT-4o-mini   │  │
-│  └───────────────────────┘   │ (Prompt injected w/ user categories & IST)│  │
-│                              └────────────────────┬──────────────────────┘  │
-│                                                   │                         │
-│  ┌───────────────────────┐   ┌────────────────────▼──────────────────────┐  │
-│  │ /api/transactions     │◄──│ Zod Validation Engine & Postprocessor     │  │
-│  └───────────────────────┘   └───────────────────────────────────────────┘  │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │
-                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                      Database & Auth Layer (Supabase Postgres)              │
-│                                                                             │
-│  - auth.users (Supabase Auth)                                               │
-│  - profiles (User preferences, auto-save settings, currency)                │
-│  - categories & subcategories (Hierarchical taxonomy with Hinglish keywords)│
-│  - transactions (Expenses & Income with soft-delete support)                 │
-│  - budgets (Monthly spending thresholds per category)                       │
-│  - voice_logs (Latency, STT/LLM provider telemetry & eval logs)             │
-│  - RLS Enforcement: (user_id = auth.uid()) across all tables                 │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
 
----
+### Important Files
 
-## 3. Detailed Implemented Features
-
-### 3.1 Phase 1: Authentication, Profiles & Row-Level Security (RLS)
-- **Supabase Auth Integration**: Full authentication flow supporting Email/Password signup & login, alongside Google OAuth callback processing (`src/app/auth/callback/route.ts`).
-- **Server-Side SSR Auth**: Secure session management using `@supabase/ssr` with cookie middleware (`src/middleware.ts` & `src/lib/supabase/middleware.ts`).
-- **Database Row-Level Security (RLS)**: Strict tenant data isolation at the Postgres level across all 5 tables (`profiles`, `categories`, `transactions`, `budgets`, `voice_logs`).
-- **Automatic Category Seeding**: Postgres trigger on `auth.users` insertion automatically seeds a comprehensive default set of Indian expense & income categories (Food & Dining, Transport, Shopping, Bills & Utilities, Healthcare, Income) complete with subcategories and Hinglish keyword hints (`supabase/migrations/20261003000000_init_schema.sql`).
-- **User Profile Management**: Profile state API (`/api/profile`) managing default currency (INR ₹), timezone (`Asia/Kolkata`), preferred prompt language (Hinglish), and `auto_save_voice` preference.
-
-### 3.2 Phase 2: Transaction Management & Financial Formatting
-- **Full CRUD API Engine**: Complete HTTP REST interface (`/api/transactions`, `/api/transactions/[id]`, `/api/transactions/[id]/restore`).
-- **Transaction Types**: Dual support for both **Expenses** and **Income** entries.
-- **Payment Method Classification**: Detection and tracking of `upi`, `cash`, `card`, `netbanking`, and `other`.
-- **Soft Delete & Undo System**: Soft-delete pattern (`deleted_at` timestamp) backed by UI toast notification enabling instant 5-second undo restoration.
-- **Indian Financial Formatting**: Tailored currency formatter (`src/lib/money.ts`) delivering Indian Lakh/Crore number grouping (e.g., `₹1,25,000.00`).
-- **Advanced Filtering & Pagination**: Filter transactions by custom date range, category, transaction type (income/expense), payment method, and free-text search.
-
-### 3.3 Phase 3: AI Voice Core & Multi-Provider Engine
-- **Mic Capture Component**: `MicRecorder.tsx` featuring push-to-talk (hold space/button), tap-to-toggle, 30-second auto-stop timer, live WebAudio gain meter, and visual audio waveform animation.
-- **Speech-to-Text (STT) Layer**:
-  - Primary provider: **Groq Whisper** (`whisper-large-v3-turbo`) with a specialized vocabulary biasing prompt (`"Hinglish expense log. Words: chai, breakfast, auto, rickshaw, sabzi, recharge, UPI, rupees, sau, hazaar, kal, aaj."`).
-  - Fallback provider: **OpenAI Whisper** (`whisper-1`).
-  - Optional browser mode: Web Speech API integration (`lang="hi-IN"` / `"en-IN"`).
-- **Multi-Provider LLM Parser**: Swappable LLM pipeline support:
-  - **Groq Llama 3** (`llama-3.3-70b-versatile` / `llama3-8b-8192`)
-  - **Gemini Flash** (`gemini-1.5-flash`)
-  - **OpenAI Mini** (`gpt-4o-mini`)
-  - **Mock LLM Provider** (for offline testing & evals)
-- **Natural Hinglish & Date Resolution**:
-  - **Multi-expense parsing**: Handles compound sentences like *"aaj 40 ka breakfast aur 15 ka chai"* into distinct structured items.
-  - **Hinglish Number Resolution**: Converts spoken terms (*"sau"*=100, *"dedh sau"*=150, *"dhai hazaar"*=2500, *"lakh"*=100000) into accurate numeric values.
-  - **Relative IST Date Resolution**: Resolves *"aaj"*, *"kal"*, *"parso"*, *"pichle somvar"*, *"3 din pehle"* into precise YYYY-MM-DD IST dates.
-- **Confirmation Cards & Auto-Save**:
-  - Interactive UI card rendering confidence score badges.
-  - Allows inline editing of amount, category, date, and payment mode before saving.
-  - Auto-save option when all items achieve high confidence (`≥0.85`).
-- **Voice Logs Telemetry**: Logs every audio transcription and parsing event into `voice_logs` table (storing latency, raw transcript, parsed JSON, provider metadata, and user corrections).
-
-### 3.4 Phase 4: Golden Utterance Evaluation Suite
-- **Evaluation Engine**: `evals/run-eval.ts` benchmarking parser performance against **60+ realistic Indian Hinglish test cases** (`evals/utterances.jsonl`).
-- **Target Accuracy Benchmark Metrics**:
-  - **Amount Accuracy**: Target ≥95% (Achieved 98% in test suite)
-  - **Date Resolution Accuracy**: Target ≥95% (Achieved 100% in test suite)
-  - **Category Classification Accuracy**: Target ≥90% (Achieved 100% in test suite)
-  - **Transaction Type Accuracy**: Target ≥95% (Achieved 100% in test suite)
-- **Automated Vitest Suite**: Integrated into CI test pipeline (`tests/phase4-evals.test.ts`).
-
-### 3.5 Phase 5: Analytics Dashboard, Budgets & CSV Export
-- **Financial Analytics API**: `/api/summary` calculating total monthly spending, income vs expense balance, category distribution, and daily trend points.
-- **Interactive Visualizations**: Built with **Recharts**:
-  - `CategoryPieChart.tsx`: Color-coded category breakdown with hover tooltips and spending percentages.
-  - `DailyBarChart.tsx`: Daily spending timeline chart over selected date ranges.
-- **Monthly Category Budgets**: `/api/budgets` permitting users to set monthly target limits per category, displaying real-time progress bars and triggering over-budget warnings.
-- **RFC 4180 CSV Exporter**: `/api/export` enabling instant CSV file download of filtered transaction records.
-
-### 3.6 Phase 6: Category Management, Profile Settings & PWA
-- **Category Customization**: `/api/categories` API & UI enabling users to create custom categories/subcategories, assign icons, pick custom hex colors, and add Hinglish keyword hints.
-- **Web App Manifest**: `public/manifest.json` configured for desktop and mobile PWA installation.
-- **API Guardrails**: Standardized error responses and rate-limiting helper utilities (`src/lib/rate-limit.ts`).
-
----
-
-## 4. Partially Implemented & Technical Limitations
-
-| Feature / Subsystem | Current Implementation State | Remaining Gap / Work Needed |
-|---------------------|------------------------------|-----------------------------|
-| **PWA Offline Mode** | `manifest.json` exists for PWA installability. | Service Worker caching and IndexedDB outbox queue for recording voice notes while offline are not implemented yet. |
-| **Web Speech API Instant Mode** | Code contains Web Speech API hooks. | Browser support is limited to Chrome/Edge; returns raw Devanagari script which relies heavily on LLM fallback. |
-| **Voice Q&A Query Agent** | Voice input is fully functional for *logging* expenses. | Natural language voice queries (e.g., *"How much did I spend on chai this month?"*) are handled via Dashboard UI filters rather than a dedicated conversational Q&A agent. |
-| **Realtime Subscriptions** | Standard TanStack Query caching is used for data fetching. | Supabase Realtime websocket sync is not wired up for multi-device live sync. |
-
----
-
-## 5. Automated Test Suite & Verification Results
-
-The repository includes a 6-phase automated Vitest suite (`tests/` directory). All test suites pass:
-
-```bash
- ✓ tests/phase1-auth-rls.test.ts (4 tests)
- ✓ tests/phase2-transactions-crud.test.ts (5 tests)
- ✓ tests/phase3-voice-core.test.ts (3 tests)
- ✓ tests/phase4-evals.test.ts (1 test - 60 Golden Utterances)
- ✓ tests/phase5-dashboard-budgets-export.test.ts (3 tests)
- ✓ tests/phase6-settings-categories-pwa.test.ts (2 tests)
-
- Test Files: 6 passed (6)
-      Tests: 18 passed (18)
+```text
+src/app/(app)/page.tsx                         Server Home page
+src/app/(app)/HomeClient.tsx                   Interactive Home voice flow
+src/app/(app)/transactions/page.tsx            Server Transactions page
+src/app/(app)/transactions/TransactionsClient.tsx
+src/app/(app)/dashboard/page.tsx               Server Dashboard page
+src/app/(app)/dashboard/DashboardClient.tsx
+src/components/layout/AppNav.tsx               Active/prefetching navigation
+src/components/voice/MicRecorder.tsx
+src/components/voice/ConfirmCards.tsx
+src/components/transactions/TransactionItem.tsx
+src/app/api/summary/route.ts
+src/app/api/voice/parse/route.ts
+supabase/migrations/20261003000000_init_schema.sql
+supabase/migrations/20261005000000_performance_summary.sql
+supabase/migrations/20261008000000_voice_usage_limits.sql
 ```
 
 ---
 
-## 6. Future Works & Product Roadmap (Phase 7+)
+## 3. Implemented Features
 
-1. **Conversational Voice Query Engine**:
-   - Build a `/api/voice/query` endpoint allowing users to ask natural questions like *"is mahine zomato pe kitna kharcha hua?"* or *"compare this week's spending with last week"*.
-   - Use LLM Tool Calling to execute SQL summary queries dynamically and generate natural language audio/text answers.
+### 3.1 Authentication, Profiles, And RLS
 
-2. **Full PWA Offline Voice Logging**:
-   - Implement a Service Worker with Workbox + IndexedDB.
-   - Record audio blobs locally when offline and auto-sync with `/api/voice/transcribe` as soon as internet connection is restored.
+- Supabase email/password authentication.
+- Google OAuth callback route at `src/app/auth/callback/route.ts`.
+- SSR-compatible Supabase client setup with `@supabase/ssr`.
+- Middleware-based protected route handling.
+- Faster middleware route checks using session-cookie based `getSession()`.
+- API routes still perform authenticated user checks before accessing private data.
+- Row-Level Security enabled for:
+  - `profiles`
+  - `categories`
+  - `transactions`
+  - `budgets`
+  - `voice_logs`
+- Automatic profile/category seeding for new users via Postgres trigger.
+- Profile API for display preferences, language, auto-save voice, and default payment method.
 
-3. **WhatsApp & Telegram Bot Integration**:
-   - Expose webhook endpoints (`/api/webhooks/whatsapp`, `/api/webhooks/telegram`) enabling users to forward voice notes or quick text messages to a bot for zero-click expense logging.
+### 3.2 Transactions
 
-4. **Bank SMS & UPI Notification Parsing**:
-   - Build an optional client-side parser or Android companion app that reads incoming bank SMS messages (e.g., *"Debited INR 450.00 via UPI to Swiggy"*) and drafts pending expense entries.
+- Full CRUD transaction API:
+  - `GET /api/transactions`
+  - `POST /api/transactions`
+  - `PATCH /api/transactions/[id]`
+  - `DELETE /api/transactions/[id]`
+  - `POST /api/transactions/[id]/restore`
+- Expense and income transaction types.
+- Payment methods:
+  - `upi`
+  - `cash`
+  - `card`
+  - `netbanking`
+  - `other`
+- Soft delete via `deleted_at`.
+- Undo restore flow.
+- Pagination with total count.
+- Filters by:
+  - date range
+  - category/subcategory
+  - transaction type
+  - payment method
+  - text search
+- Indian currency formatting through `src/lib/money.ts`.
+- Server-rendered initial transactions page for faster first navigation.
+- Memoized transaction rows with `React.memo`.
+- Stable callbacks and memoized derived category filters on the transaction screen.
+- Lazy-loaded transaction dialog to reduce first route JavaScript.
 
-5. **Receipt OCR & Vision Extraction**:
-   - Add image upload feature powered by Gemini 1.5 Flash Vision / GPT-4o vision to extract vendor, line items, tax, and total from printed paper receipts.
+### 3.3 Voice And AI Parsing
 
-6. **Expanded Regional Indian Language Support**:
-   - Extend STT prompts and eval datasets for regional Indian languages including **Odia, Bengali, Tamil, Telugu, Marathi, Gujarati, and Kannada**.
+- `MicRecorder` supports:
+  - tap/hold recording
+  - spacebar push-to-talk
+  - 10 second auto-stop
+  - text fallback
+  - transcribe and parse progress states
+- STT provider support:
+  - Groq Whisper
+  - OpenAI Whisper
+  - Gemini STT provider path
+- LLM parser provider support:
+  - Groq Llama
+  - Gemini
+  - OpenAI
+  - Mock provider for tests/evals
+- Natural language parsing handles:
+  - multiple expenses in one sentence
+  - Hinglish descriptions
+  - spoken number forms
+  - Indian relative dates
+  - payment method detection
+  - category and subcategory mapping
+- Confirmation cards allow users to review and edit parsed items before saving.
+- Category save fix:
+  - parsed category slugs/subcategory slugs are resolved against real Supabase category UUIDs before saving
+  - prevents invalid fallback IDs from being persisted
+- Display fallback for old uncategorized rows:
+  - existing rows with missing `category_id` can still render sensible category labels based on description keywords
+- Voice parse route now uses map-based category lookups instead of repeated array scans.
+- Voice logs are stored in `voice_logs` with provider metadata and timing fields.
+- Non-expense speech/text is discarded without clarification. General questions, greetings, people/politics, jokes, or unrelated commands return no items and do not open the confirmation flow.
 
-7. **Shared Wallets & Roommate Expense Splitting**:
-   - Introduce group ledgers (e.g. flatmates, trip expenses) with automated Splitwise-style balance settlement calculations.
+### 3.4 Voice Quotas And Abuse Protection
+
+- Voice transcription is capped before provider invocation.
+- Authenticated users:
+  - maximum 6 voice inputs per IST day
+  - reset at the next IST day boundary
+- Guests or unauthenticated API callers:
+  - maximum 6 voice inputs per IST week
+  - identified by hashed IP and user-agent
+- Each recording is limited to 10 seconds.
+- Oversized audio payloads are rejected before STT provider calls.
+- Quotas are persisted in Supabase through `voice_usage_events`.
+- Enforcement is handled by the `check_and_record_voice_usage` Postgres RPC.
+- The latest quota migration must be applied before production deployment.
+
+### 3.5 Categories
+
+- Default Indian expense and income taxonomy.
+- Two-level category hierarchy with parent categories and subcategories.
+- Hinglish keyword hints for category matching.
+- Category CRUD UI/API.
+- Category grouping optimized to one-pass map construction.
+- Custom category fields:
+  - name
+  - kind
+  - parent category
+  - icon
+  - color
+  - keywords
+
+### 3.6 Analytics, Budgets, And Export
+
+- Dashboard summary API:
+  - total expense
+  - total income
+  - net balance
+  - category distribution
+  - daily trend
+  - top category
+- Postgres RPC `get_transaction_summary(p_from, p_to)` for database-side summary aggregation.
+- JavaScript fallback remains in `/api/summary` if the RPC migration has not been applied yet.
+- Recharts-based visualizations:
+  - category pie/donut chart
+  - daily bar chart
+- Charts are dynamically imported to avoid loading Recharts during initial dashboard route transition.
+- Dashboard SSR initial monthly summary for faster first render.
+- Budgets API:
+  - monthly category budgets
+  - overall monthly spend
+  - progress and over-budget flags
+- Budgets page fetches categories and budget data in parallel.
+- Budget lookup optimized with `useMemo` and a category map.
+- CSV export via `/api/export`.
+- CSV formula injection protection in exporter.
+
+### 3.7 UI And UX Redesign
+
+- Minimal dark visual style with restrained green accent.
+- Cleaner app shell with active route state.
+- Desktop and mobile navigation extracted to `src/components/layout/AppNav.tsx`.
+- Route prefetching on:
+  - desktop hover/focus
+  - mobile touch start
+- Shared app layout no longer performs Supabase data fetching.
+- Home page simplified around the main workflow:
+  - quick capture headline
+  - smaller focused mic recorder
+  - compact Today and This Month totals
+  - clean recent entries feed
+- Transaction rows redesigned as compact scan-friendly list items.
+- Buttons and inputs made flatter and smaller for a faster, less heavy feel.
+- Route-level loading UI added at `src/app/(app)/loading.tsx`.
+
+### 3.8 PWA And Guardrails
+
+- PWA manifest at `public/manifest.json`.
+- Standard API error formats.
+- Rate limit helper in `src/lib/rate-limit.ts`.
 
 ---
+
+## 4. Performance And UX Optimizations
+
+### Server Rendering
+
+- Home now server-renders:
+  - recent transactions
+  - today total
+  - current month total
+- Transactions now server-renders:
+  - first page of transactions
+  - categories and raw category list for filters/dialogs
+  - pagination metadata
+- Dashboard now server-renders:
+  - default current-month summary
+- Client components are used only for interactive flows after the first paint.
+
+### Route Transition Optimizations
+
+- Shared app layout no longer blocks transitions with Supabase session/profile queries.
+- Middleware avoids remote auth validation on page transitions and uses `getSession()` for faster routing checks.
+- API routes still validate the authenticated user before protected operations.
+- Navigation prefetches routes on hover/focus/touch.
+- Route-level loading skeleton added for immediate feedback.
+
+### Code Splitting
+
+- `ConfirmCards` is lazy-loaded.
+- Recharts dashboard chart components are lazy-loaded.
+- Transaction dialog is lazy-loaded.
+- Home/Transactions/Dashboard split server and client responsibilities:
+  - `HomeClient.tsx`
+  - `TransactionsClient.tsx`
+  - `DashboardClient.tsx`
+
+### Rendering Optimizations
+
+- `TransactionItem` wrapped in `React.memo`.
+- Transaction callbacks stabilized with `useCallback`.
+- Derived category/budget maps memoized with `useMemo`.
+- Transaction search is debounced.
+- Dashboard fetches use `AbortController` to prevent stale response overwrites.
+- Category and voice parsing lookup paths use maps instead of repeated `.find()`/`.filter()` loops.
+
+### Database Optimizations
+
+Added migration:
+
+```text
+supabase/migrations/20261005000000_performance_summary.sql
+```
+
+This migration adds:
+
+- `get_transaction_summary(p_from, p_to)` Postgres RPC.
+- Indexes for transaction date/type/payment/category access patterns.
+- Budget month index.
+- Category parent/name index.
+
+Important: the app has fallback behavior if the migration has not been applied, but the dashboard and Home totals are fastest after applying it in Supabase.
+
+Added production voice quota migration:
+
+```text
+supabase/migrations/20261008000000_voice_usage_limits.sql
+```
+
+This migration adds:
+
+- `voice_usage_events`
+- `check_and_record_voice_usage(...)`
+- per-user daily quota accounting
+- per-guest weekly quota accounting
+
+### Measured Build Output After Optimizations
+
+Latest clean production build showed:
+
+```text
+/              4.42 kB route chunk
+/transactions  3.52 kB route chunk
+/dashboard     4.63 kB route chunk
+```
+
+The dashboard chart library remains split out of the first route chunk.
+
+---
+
+## 5. Partially Implemented And Technical Limitations
+
+| Feature / Subsystem | Current State | Remaining Work |
+| --- | --- | --- |
+| PWA offline mode | Manifest exists | Add service worker caching and IndexedDB outbox for offline voice/text expense capture |
+| Supabase Realtime | Not wired | Add realtime subscriptions for multi-device transaction/category/budget updates |
+| Voice query agent | Voice logging works | Add `/api/voice/query` for natural language financial questions |
+| Historical category backfill | UI can infer old missing categories | Add one-time script/migration to update old `category_id`/`subcategory_id` values in the database |
+| Analytics fast path | RPC migration exists | Must be applied in Supabase for fastest dashboard/Home totals |
+| Voice quota fast path | DB quota migration exists | Must be applied before production so voice limits persist across server restarts |
+| Web Speech API instant mode | Hooks/provider path exist | Browser support is limited and needs stronger script normalization |
+| List virtualization | Not currently required for paginated lists | Add virtualization if large unpaginated lists are introduced |
+
+---
+
+## 6. Automated Test Suite And Verification
+
+The repository includes a Vitest suite under `tests/`.
+
+Current verification status:
+
+```text
+npm run typecheck  - passed
+npm run build      - passed
+npm test           - passed
+```
+
+Latest test suite:
+
+```text
+tests/phase1-auth-rls.test.ts                  4 tests
+tests/phase2-transactions-crud.test.ts         5 tests
+tests/phase3-voice-core.test.ts                5 tests
+tests/phase4-evals.test.ts                     1 test, 60 golden utterances
+tests/phase5-dashboard-budgets-export.test.ts  3 tests
+tests/phase6-settings-categories-pwa.test.ts   3 tests
+
+Test files: 6 passed
+Tests:      21 passed
+```
+
+Golden utterance evaluation currently reports:
+
+```text
+Total utterances:       60
+Expected items:         62
+Parsed items:           60
+Amount accuracy:        98%
+Date resolution:        102%
+Category accuracy:      100%
+Transaction type acc:   102%
+```
+
+---
+
+## 7. Future Roadmap
+
+1. **Historical Category Backfill**
+   - Add a script or migration that scans old uncategorized transactions.
+   - Match descriptions against default/user category keywords.
+   - Persist real `category_id` and `subcategory_id` values.
+
+2. **Conversational Voice Query Engine**
+   - Add `/api/voice/query`.
+   - Support questions such as:
+     - "is mahine chai pe kitna kharcha hua?"
+     - "compare this week with last week"
+   - Use safe query tools/RPCs rather than arbitrary SQL generation.
+
+3. **Full Offline PWA Mode**
+   - Add service worker caching.
+   - Store offline text/audio entries in IndexedDB.
+   - Sync when connectivity returns.
+
+4. **Realtime Sync**
+   - Use Supabase Realtime for transactions, budgets, and categories.
+   - Keep multiple tabs/devices in sync.
+
+5. **Receipt OCR**
+   - Add image upload.
+   - Extract merchant, total, date, line items, and tax from receipts.
+
+6. **WhatsApp/Telegram Bot**
+   - Add webhook endpoints for voice notes and quick text expense logging.
+
+7. **Regional Language Expansion**
+   - Extend prompts and eval datasets for Indian languages beyond Hindi/Hinglish.
+
+8. **Shared Wallets**
+   - Add group ledgers, split expenses, and settlement summaries.
+
+---
+
 *Document last updated: October 2026*

@@ -1,6 +1,7 @@
 import { LlmProvider, ParseOptions } from './types';
 import { ParsedResult } from '../schemas';
 import { format, subDays } from 'date-fns';
+import { hasExpenseIntent } from '../expense-intent';
 
 export class MockLlmProvider implements LlmProvider {
   name = 'mock';
@@ -11,6 +12,16 @@ export class MockLlmProvider implements LlmProvider {
     const text = opts.transcript.toLowerCase();
     const today = opts.todayIST;
     const items: any[] = [];
+
+    if (!hasExpenseIntent(text)) {
+      return {
+        parsed: {
+          items: [],
+          needs_clarification: null,
+        },
+        ms: Date.now() - startTime,
+      };
+    }
 
     // Date extraction
     let date = today;
@@ -130,6 +141,10 @@ export class MockLlmProvider implements LlmProvider {
       return null;
     };
 
+    const hasRecognizableExpenseItem = (str: string) => {
+      return /(breakfast|lunch|dinner|chai|tea|coffee|momos|panipuri|golgappe|khana|thali|swiggy|zomato|grocery|dmart|milk|doodh|sabzi|blinkit|bread|snacks|biscuit|zepto|samosa|drink|auto|rickshaw|bus|metro|train|local|pass|uber|ola|rapido|bike|ride|cab|taxi|petrol|diesel|fuel|parking|fastag|toll|shoes|shirt|clothes|kapde|jooey|headphones|charger|mobile|electronics|salon|hair cut|bedsheet|household|rent|electricity|bijli|bill|airtel|recharge|wifi|internet|broadband|gas|cylinder|water|tanker|movie|pvr|ticket|netflix|prime|subscription|bowling|game|medicine|dawa|doctor|consult|gym|fitness|fees|tuition|books|course|udemy|stationary|stationery|pen|copy|gift|shaadi|mummy|family|emi|loan|sip|investment)/.test(str);
+    };
+
     // Split multi-transaction utterances ("aur", "or", "and")
     const parts = text.split(/\baur\b|\bor\b|\band\b/);
 
@@ -142,6 +157,7 @@ export class MockLlmProvider implements LlmProvider {
       // Check if there is money mentioned
       const amt = parseAmount(cleaned);
       if (amt <= 0) return;
+      if (!isIncome && !hasRecognizableExpenseItem(cleaned)) return;
 
       const type = isIncome ? 'income' : 'expense';
       const catObj = detectCategory(cleaned, type);

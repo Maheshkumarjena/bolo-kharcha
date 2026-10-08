@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getLlm } from '@/lib/ai/providers';
 import { postProcessParsedResult } from '@/lib/ai/postprocess';
+import { hasExpenseIntent } from '@/lib/ai/expense-intent';
 import { getTodayIST, getWeekdayIST } from '@/lib/dates';
 import { DEFAULT_CATEGORIES } from '@/lib/categories-default';
 import type { Database } from '@/types/database';
@@ -24,6 +25,39 @@ export async function POST(request: NextRequest) {
   const transcript = (body.transcript || '').trim();
   if (!transcript) {
     return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Transcript is required' } }, { status: 400 });
+  }
+
+  if (!hasExpenseIntent(transcript)) {
+    const parsed = { items: [], needs_clarification: null };
+    let voiceLogId: string | null = null;
+
+    const { data: logRow } = await (supabase.from('voice_logs') as any)
+      .insert({
+        user_id: user.id,
+        transcript,
+        parsed,
+        stt_provider: body.stt_provider || 'groq',
+        llm_provider: 'none',
+        llm_model: 'expense-intent-filter',
+        llm_ms: 0,
+        status: 'ok',
+      })
+      .select('id')
+      .single();
+
+    if (logRow) {
+      voiceLogId = logRow.id;
+    }
+
+    return NextResponse.json({
+      data: {
+        transcript,
+        items: [],
+        needs_clarification: null,
+        discarded: true,
+        voice_log_id: voiceLogId,
+      },
+    });
   }
 
   // 1. Fetch user categories & profile preferences

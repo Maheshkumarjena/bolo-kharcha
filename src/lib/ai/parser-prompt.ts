@@ -54,7 +54,10 @@ RULES
     b) If an ITEM / PURCHASE is mentioned (e.g. "copy liya", "chai samose"), but the AMOUNT is missing or zero:
        -> Return items: [] and set needs_clarification asking specifically for the amount spent on that item.
        Example: "Copy ke liye kitna kharcha hua? Amount bataiye."
-    c) If NEITHER Amount nor Item is present:
+    c) If the transcript is unrelated to logging expenses or income (general knowledge, politics, people,
+       jokes, commands, greetings, random conversation, etc.):
+       -> Return items: [] and needs_clarification: null. Do NOT ask a follow-up.
+    d) If the transcript is expense-related but NEITHER Amount nor Item is present:
        -> Return items: [] and set needs_clarification asking generally: "Kitna kharcha hua tha aur kiske liye?"
 
 EXAMPLES
@@ -94,5 +97,8 @@ Output: one income item, amount 25000, category slug for salary.
 
 Input: "bhai kal bohot kharcha hua"
 Output: {"items":[],"needs_clarification":"Kitna kharcha hua tha aur kiske liye?"}
+
+Input: "Who is Narendra Modi and who is Amit Sahar?"
+Output: {"items":[],"needs_clarification":null}
 `;
 }

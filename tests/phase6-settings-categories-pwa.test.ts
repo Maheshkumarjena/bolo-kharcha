@@ -28,4 +28,16 @@ describe('Phase 6 - Settings, Rate Limiter & PWA Verification', () => {
     expect(manifest.display).toBe('standalone');
     expect(manifest.theme_color).toBe('#22c55e');
   });
+
+  it('should define persistent production voice quota controls', () => {
+    const migrationPath = path.join(process.cwd(), 'supabase', 'migrations', '20261008000000_voice_usage_limits.sql');
+    expect(fs.existsSync(migrationPath)).toBe(true);
+
+    const sql = fs.readFileSync(migrationPath, 'utf-8');
+    expect(sql).toContain('create table if not exists public.voice_usage_events');
+    expect(sql).toContain('create or replace function public.check_and_record_voice_usage');
+    expect(sql).toContain('p_authenticated_daily_limit int default 6');
+    expect(sql).toContain('p_guest_weekly_limit int default 6');
+    expect(sql).toContain("interval '7 days'");
+  });
 });
