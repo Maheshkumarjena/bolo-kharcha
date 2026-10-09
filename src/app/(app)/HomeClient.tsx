@@ -276,10 +276,14 @@ export function HomeClient({
         />
       ) : (
         <div className="space-y-6">
-          <div className="space-y-2 text-center">
-            <p className="text-xs font-semibold uppercase text-brand-300">Quick capture</p>
-            <h2 className="text-3xl font-black tracking-tight text-white">Say it. Review it. Done.</h2>
-            <p className="mx-auto max-w-md text-sm text-slate-400">
+          <div className="space-y-1.5 text-center">
+            <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-brand-500/10 text-brand-300 border border-brand-500/20">
+              Voice AI Quick Capture
+            </span>
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white">
+              Say it. Review it. Done.
+            </h2>
+            <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-400">
               Log daily expenses naturally in Hinglish, Hindi, or English.
             </p>
           </div>
@@ -287,17 +291,23 @@ export function HomeClient({
           <MicRecorder onTranscript={handleTranscript} />
 
           <div className="grid grid-cols-2 gap-3 text-left">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-              <span className="text-xs font-medium text-slate-500">Today</span>
-              <div className="mt-1 text-2xl font-black text-white">{formatINR(todayTotal)}</div>
+            <div className="rounded-2xl border border-slate-800/80 bg-slate-950/60 p-3 sm:p-4 shadow-sm backdrop-blur-md">
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Today's Spent
+              </span>
+              <div className="mt-0.5 text-lg sm:text-xl md:text-2xl font-black text-white">{formatINR(todayTotal)}</div>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-              <span className="text-xs font-medium text-slate-500">This month</span>
-              <div className="mt-1 text-2xl font-black text-brand-300">{formatINR(monthTotal)}</div>
+            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-3 sm:p-4 shadow-sm backdrop-blur-md">
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                This Month
+              </span>
+              <div className="mt-0.5 text-lg sm:text-xl md:text-2xl font-black text-emerald-300">{formatINR(monthTotal)}</div>
             </div>
           </div>
+
         </div>
+
       )}
 
       <div className="space-y-3 pt-2">

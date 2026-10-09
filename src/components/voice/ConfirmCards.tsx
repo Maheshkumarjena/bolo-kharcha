@@ -378,9 +378,9 @@ export function ConfirmCards({
       </div>
 
       {/* Save All Footer Actions */}
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:relative z-30 flex items-center justify-between gap-3 pt-3 pb-3 sm:pb-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur-xl -mx-4 px-4 sm:mx-0 sm:bg-transparent">
+      <div className="sticky bottom-[calc(4.5rem+max(0.6rem,env(safe-area-inset-bottom)))] md:bottom-0 z-30 flex items-center justify-between gap-3 pt-3.5 pb-3 sm:pb-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur-xl -mx-4 px-4 sm:mx-0 sm:bg-transparent">
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving || replying} className="text-slate-400">
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving || replying} className="text-slate-400 text-xs">
             Discard
           </Button>
           {items.length > 0 && (
@@ -390,10 +390,11 @@ export function ConfirmCards({
           )}
         </div>
 
-        <Button onClick={handleSave} disabled={saving || replying || items.length === 0} className="px-6 shadow-lg shadow-brand-500/20 font-bold">
-          <Save className="h-4 w-4 mr-2" /> {saving ? 'Saving...' : `Save ${items.length} ${items.length === 1 ? 'Expense' : 'Expenses'}`}
+        <Button onClick={handleSave} disabled={saving || replying || items.length === 0} className="px-5 bg-gradient-to-r from-brand-500 to-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 font-black text-xs sm:text-sm">
+          <Save className="h-4 w-4 mr-1.5" /> {saving ? 'Saving...' : `Save ${items.length} ${items.length === 1 ? 'Expense' : 'Expenses'}`}
         </Button>
       </div>
+
     </div>
   );
 }

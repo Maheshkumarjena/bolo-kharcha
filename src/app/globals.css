@@ -34,6 +34,16 @@
   --radius: 0.75rem;
 }
 
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
+  html {
+    font-size: 16px;
+  }
+}
+
 body {
   color: var(--foreground);
   background:
@@ -43,6 +53,7 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
+
 
 ::selection {
   background: rgba(34, 197, 94, 0.28);

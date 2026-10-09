@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LogIn, AlertCircle } from 'lucide-react';
+import { LogIn, AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 function LoginForm() {
   const router = useRouter();
@@ -16,6 +16,7 @@ function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(searchParams.get('error'));
 
@@ -63,48 +64,63 @@ function LoginForm() {
   };
 
   return (
-    <Card className="border-slate-800/80 bg-slate-900/80 backdrop-blur-xl">
+    <Card className="border-slate-800/90 bg-slate-950/80 backdrop-blur-2xl shadow-2xl rounded-3xl">
       <CardHeader className="space-y-1 text-center pb-4">
-        <CardTitle className="text-xl">Welcome back</CardTitle>
-        <CardDescription className="text-slate-400">
-          Enter your email to sign in to your account
+        <CardTitle className="text-2xl font-black text-white">Welcome back</CardTitle>
+        <CardDescription className="text-xs sm:text-sm text-slate-400">
+          Enter your credentials to manage your expenses
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {errorMsg && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleEmailLogin} className="space-y-3">
+        <form onSubmit={handleEmailLogin} className="space-y-3.5">
           <div className="space-y-1 text-left">
-            <label className="text-xs font-medium text-slate-300">Email address</label>
+            <label className="text-xs font-bold text-slate-300">Email address</label>
             <Input
               type="email"
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              className="h-11 rounded-xl bg-slate-900 border-slate-800 text-sm focus:border-brand-500"
             />
           </div>
           <div className="space-y-1 text-left">
-            <div className="flex justify-between items-center">
-              <label className="text-xs font-medium text-slate-300">Password</label>
+            <label className="text-xs font-bold text-slate-300">Password</label>
+            <div className="relative">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="h-11 rounded-xl bg-slate-900 border-slate-800 text-sm pr-10 focus:border-brand-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
-            <Input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
           </div>
 
-          <Button type="submit" className="w-full mt-2" disabled={loading}>
+          <Button
+            type="submit"
+            className="w-full h-11 mt-2 rounded-xl bg-gradient-to-r from-brand-500 to-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 active:scale-95 transition-all"
+            disabled={loading}
+          >
             {loading ? (
-              <span className="flex items-center gap-2">Logging in...</span>
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" /> Logging in...
+              </span>
             ) : (
               <span className="flex items-center justify-center gap-2">
                 <LogIn className="h-4 w-4" /> Sign In
@@ -118,14 +134,14 @@ function LoginForm() {
             <div className="w-full border-t border-slate-800"></div>
           </div>
           <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-slate-900 px-2 text-slate-500 font-medium">Or continue with</span>
+            <span className="bg-slate-950 px-2 text-slate-500 font-bold">Or continue with</span>
           </div>
         </div>
 
         <Button
           type="button"
           variant="outline"
-          className="w-full border-slate-800 hover:bg-slate-800 text-slate-200"
+          className="w-full h-11 rounded-xl border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-200 font-bold text-xs"
           onClick={handleGoogleLogin}
           disabled={loading}
         >
@@ -152,7 +168,7 @@ function LoginForm() {
 
         <div className="text-center text-xs text-slate-400 pt-2">
           Don't have an account?{' '}
-          <Link href="/signup" className="text-brand-500 font-semibold hover:underline">
+          <Link href="/signup" className="text-brand-400 font-bold hover:underline">
             Sign up
           </Link>
         </div>
@@ -160,6 +176,7 @@ function LoginForm() {
     </Card>
   );
 }
+
 
 export default function LoginPage() {
   return (

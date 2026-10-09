@@ -3,7 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { LayoutDashboard, Plus, Edit2, Trash2, Tag, Loader2, X, Check } from 'lucide-react';
+import { LayoutDashboard, Plus, Trash2, Tag, Loader2, X, ChevronDown, ChevronUp } from 'lucide-react';
+
+const PRESET_COLORS = [
+  '#22c55e', '#3b82f6', '#f97316', '#ec4899', '#8b5cf6',
+  '#eab308', '#06b6d4', '#f43f5e', '#10b981', '#64748b'
+];
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -15,7 +20,7 @@ export default function CategoriesPage() {
   const [kind, setKind] = useState<'expense' | 'income'>('expense');
   const [parentId, setParentId] = useState<string>('');
   const [keywords, setKeywords] = useState('');
-  const [color, setColor] = useState('#3b82f6');
+  const [color, setColor] = useState('#22c55e');
   const [saving, setSaving] = useState(false);
 
   // Edit Keywords Modal state
@@ -123,17 +128,17 @@ export default function CategoriesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+          <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
             <LayoutDashboard className="h-6 w-6 text-brand-400" /> Category Manager
           </h1>
-          <p className="text-sm text-slate-400">
-            View seeded categories and add custom Hinglish speech recognition keywords
+          <p className="text-xs sm:text-sm text-slate-400">
+            View seeded categories & customize Hinglish speech recognition keywords
           </p>
         </div>
 
         <Button
           onClick={() => setIsAddOpen(true)}
-          className="flex items-center gap-2 shadow-lg shadow-brand-500/20"
+          className="flex items-center gap-2 bg-gradient-to-r from-brand-500 to-emerald-400 text-slate-950 font-black shadow-lg shadow-emerald-500/20"
         >
           <Plus className="h-4 w-4" /> Add Category
         </Button>
@@ -149,20 +154,20 @@ export default function CategoriesPage() {
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="p-5 rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md space-y-3"
+              className="p-4 sm:p-5 rounded-2xl border border-slate-800/90 bg-slate-950/70 backdrop-blur-md space-y-3 shadow-lg"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-3">
                   <div
-                    className="h-4 w-4 rounded-full"
+                    className="h-4 w-4 rounded-full shrink-0 shadow-sm"
                     style={{ backgroundColor: cat.color || '#22c55e' }}
                   />
                   <span className="font-extrabold text-base text-white">{cat.name}</span>
                   <span
-                    className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                    className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${
                       cat.kind === 'income'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : 'bg-slate-800 text-slate-400'
+                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-slate-900 text-slate-400 border border-slate-800'
                     }`}
                   >
                     {cat.kind}
@@ -175,14 +180,14 @@ export default function CategoriesPage() {
                       setEditingCategory(cat);
                       setEditKeywordInput((cat.keywords || []).join(', '));
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-bold transition-all active:scale-95"
                   >
-                    <Tag className="h-3.5 w-3.5" /> Edit Keywords
+                    <Tag className="h-3.5 w-3.5 text-brand-400" /> Edit Keywords
                   </button>
                   {!cat.is_default && (
                     <button
                       onClick={() => handleDeleteCategory(cat.id)}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                      className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 active:scale-95 transition-all"
                       title="Delete category"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -193,14 +198,14 @@ export default function CategoriesPage() {
 
               {/* Keywords Tag List */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-xs font-medium text-slate-500 mr-1">Speech Keywords:</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Speech Keywords:</span>
                 {(cat.keywords || []).length === 0 ? (
-                  <span className="text-xs text-slate-600 italic">No keywords added</span>
+                  <span className="text-xs text-slate-600 italic">No custom keywords added</span>
                 ) : (
                   (cat.keywords || []).map((kw: string, i: number) => (
                     <span
                       key={i}
-                      className="px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 text-xs font-mono"
+                      className="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 text-xs font-medium"
                     >
                       {kw}
                     </span>
@@ -210,25 +215,30 @@ export default function CategoriesPage() {
 
               {/* Subcategories */}
               {cat.subcategories && cat.subcategories.length > 0 && (
-                <div className="pt-2 border-t border-slate-800/60 grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {cat.subcategories.map((sub: any) => (
-                    <div
-                      key={sub.id}
-                      className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs"
-                    >
-                      <span className="font-semibold text-slate-200">{sub.name}</span>
-                      <button
-                        onClick={() => {
-                          setEditingCategory(sub);
-                          setEditKeywordInput((sub.keywords || []).join(', '));
-                        }}
-                        className="text-slate-500 hover:text-brand-400"
-                        title="Edit keywords"
+                <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Subcategories ({cat.subcategories.length})
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {cat.subcategories.map((sub: any) => (
+                      <div
+                        key={sub.id}
+                        className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800/80 flex items-center justify-between text-xs"
                       >
-                        <Tag className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+                        <span className="font-bold text-slate-200 truncate">{sub.name}</span>
+                        <button
+                          onClick={() => {
+                            setEditingCategory(sub);
+                            setEditKeywordInput((sub.keywords || []).join(', '));
+                          }}
+                          className="text-slate-400 hover:text-brand-300 p-1"
+                          title="Edit keywords"
+                        >
+                          <Tag className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -238,8 +248,8 @@ export default function CategoriesPage() {
 
       {/* Add Custom Category Modal */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl relative">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-white">Add Custom Category</h3>
               <button onClick={() => setIsAddOpen(false)} className="text-slate-400 hover:text-white">
@@ -249,35 +259,36 @@ export default function CategoriesPage() {
 
             <form onSubmit={handleCreateCategory} className="space-y-4">
               <div>
-                <label className="text-xs font-medium text-slate-400 block mb-1">Category Name</label>
+                <label className="text-xs font-bold text-slate-400 block mb-1">Category Name</label>
                 <Input
                   type="text"
                   placeholder="e.g. Subscriptions, Pet Care"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
+                  className="bg-slate-950 border-slate-800 text-sm rounded-xl"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-slate-400 block mb-1">Kind</label>
+                  <label className="text-xs font-bold text-slate-400 block mb-1">Type</label>
                   <select
                     value={kind}
                     onChange={(e: any) => setKind(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-sm text-slate-100"
+                    className="h-11 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs sm:text-sm text-slate-100 focus:outline-none"
                   >
-                    <option value="expense">Expense</option>
-                    <option value="income">Income</option>
+                    <option value="expense">Expense (-)</option>
+                    <option value="income">Income (+)</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-slate-400 block mb-1">Parent Category</label>
+                  <label className="text-xs font-bold text-slate-400 block mb-1">Parent Category</label>
                   <select
                     value={parentId}
                     onChange={(e) => setParentId(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-sm text-slate-100"
+                    className="h-11 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs sm:text-sm text-slate-100 focus:outline-none"
                   >
                     <option value="">None (Top Level)</option>
                     {categories.map((c) => (
@@ -290,7 +301,24 @@ export default function CategoriesPage() {
               </div>
 
               <div>
-                <label className="text-xs font-medium text-slate-400 block mb-1">
+                <label className="text-xs font-bold text-slate-400 block mb-1.5">Color Tag</label>
+                <div className="flex flex-wrap gap-2">
+                  {PRESET_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setColor(c)}
+                      className={`h-7 w-7 rounded-full transition-transform ${
+                        color === c ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-400 block mb-1">
                   Hinglish Speech Keywords (Comma-separated)
                 </label>
                 <Input
@@ -298,14 +326,15 @@ export default function CategoriesPage() {
                   placeholder="e.g. dog food, vet, puppy, cat"
                   value={keywords}
                   onChange={(e) => setKeywords(e.target.value)}
+                  className="bg-slate-950 border-slate-800 text-sm rounded-xl"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setIsAddOpen(false)}>
+                <Button type="button" variant="ghost" onClick={() => setIsAddOpen(false)} className="rounded-xl">
                   Cancel
                 </Button>
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving} className="bg-brand-500 text-slate-950 font-black rounded-xl px-5">
                   {saving ? 'Creating...' : 'Create Category'}
                 </Button>
               </div>
@@ -316,18 +345,27 @@ export default function CategoriesPage() {
 
       {/* Edit Keywords Modal */}
       {editingCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl">
-            <h3 className="text-lg font-bold text-white">
-              Edit Speech Keywords: {editingCategory.name}
-            </h3>
-            <p className="text-xs text-slate-400">
-              Add words or Hinglish spellings that the AI should recognize for this category.
-            </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl relative">
+            <button
+              onClick={() => setEditingCategory(null)}
+              className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-white">
+                Speech Keywords: {editingCategory.name}
+              </h3>
+              <p className="text-xs text-slate-400">
+                Add words or Hinglish spellings that the AI should recognize for this category.
+              </p>
+            </div>
 
             <form onSubmit={handleUpdateKeywords} className="space-y-4">
               <div>
-                <label className="text-xs font-medium text-slate-400 block mb-1">
+                <label className="text-xs font-bold text-slate-400 block mb-1">
                   Keywords (Comma-separated)
                 </label>
                 <Input
@@ -335,14 +373,15 @@ export default function CategoriesPage() {
                   placeholder="chai, chaay, tea, coffee, kaapi"
                   value={editKeywordInput}
                   onChange={(e) => setEditKeywordInput(e.target.value)}
+                  className="bg-slate-950 border-slate-800 text-sm rounded-xl"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setEditingCategory(null)}>
+                <Button type="button" variant="ghost" onClick={() => setEditingCategory(null)} className="rounded-xl">
                   Cancel
                 </Button>
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving} className="bg-brand-500 text-slate-950 font-black rounded-xl px-5">
                   {saving ? 'Saving...' : 'Save Keywords'}
                 </Button>
               </div>
@@ -353,3 +392,4 @@ export default function CategoriesPage() {
     </div>
   );
 }
+

@@ -210,12 +210,12 @@ export function TransactionsClient({
   return (
     <div className="space-y-6">
       {/* Top Header & Actions */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            <ReceiptText className="h-6 w-6 text-brand-400" /> Expense History
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+            <ReceiptText className="h-5 w-5 sm:h-6 sm:w-6 text-brand-400" /> Expense History
           </h1>
-          <p className="text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-400">
             View, search, and manage all your voice and manual entries
           </p>
         </div>
@@ -225,11 +225,12 @@ export function TransactionsClient({
             setEditingTransaction(null);
             setIsDialogOpen(true);
           }}
-          className="flex items-center gap-2 shadow-lg shadow-brand-500/20"
+          className="flex items-center gap-2 bg-gradient-to-r from-brand-500 to-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/20"
         >
           <Plus className="h-4 w-4" /> Add Expense
         </Button>
       </div>
+
 
       {/* Filter Bar */}
       <TransactionFilterBar
