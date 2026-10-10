@@ -30,6 +30,18 @@ create table if not exists public.room_expenses (
   created_at timestamptz not null default now()
 );
 
+-- Security Definer helper to prevent RLS recursion on room_members
+create or replace function public.is_room_member(r_id uuid, u_id uuid)
+returns boolean
+language sql
+security definer
+as $$
+  select exists (
+    select 1 from public.room_members
+    where room_id = r_id and user_id = u_id
+  );
+$$;
+
 -- RLS Enable
 alter table public.rooms enable row level security;
 alter table public.room_members enable row level security;
@@ -46,7 +58,7 @@ drop policy if exists "payer delete room_expenses" on public.room_expenses;
 
 create policy "members view room" on public.rooms
   for select using (
-    id in (select room_id from public.room_members where user_id = auth.uid())
+    created_by = auth.uid() or public.is_room_member(id, auth.uid())
   );
 
 create policy "authenticated insert room" on public.rooms
@@ -54,23 +66,23 @@ create policy "authenticated insert room" on public.rooms
 
 create policy "members view room_members" on public.room_members
   for select using (
-    room_id in (select room_id from public.room_members where user_id = auth.uid())
+    user_id = auth.uid() or public.is_room_member(room_id, auth.uid())
   );
 
 create policy "members insert room_members" on public.room_members
-  for insert with check (user_id = auth.uid());
+  for insert with check (user_id = auth.uid() or public.is_room_member(room_id, auth.uid()));
 
 create policy "members view room_expenses" on public.room_expenses
   for select using (
-    room_id in (select room_id from public.room_members where user_id = auth.uid())
+    public.is_room_member(room_id, auth.uid())
   );
 
 create policy "members insert room_expenses" on public.room_expenses
   for insert with check (
-    room_id in (select room_id from public.room_members where user_id = auth.uid())
+    paid_by = auth.uid() and public.is_room_member(room_id, auth.uid())
   );
 
 create policy "payer delete room_expenses" on public.room_expenses
   for delete using (
-    paid_by = auth.uid() or room_id in (select id from public.rooms where created_by = auth.uid())
+    paid_by = auth.uid() or public.is_room_member(room_id, auth.uid())
   );
