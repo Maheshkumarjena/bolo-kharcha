@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
-import { Sparkles, Save, AlertCircle, HelpCircle, Send, Loader2, Plus, X } from 'lucide-react';
+import { Sparkles, Save, AlertCircle, HelpCircle, Send, Loader2, Plus, X, Camera, ChevronDown, Receipt } from 'lucide-react';
 import { DEFAULT_CATEGORIES } from '@/lib/categories-default';
 
 interface ConfirmCardsProps {
@@ -15,6 +15,7 @@ interface ConfirmCardsProps {
   onSaveAll: (items: any[]) => Promise<void>;
   onCancel: () => void;
   onReplyClarification?: (replyText: string) => Promise<void>;
+  sourceType?: 'voice' | 'receipt';
 }
 
 export function ConfirmCards({
@@ -25,6 +26,7 @@ export function ConfirmCards({
   onSaveAll,
   onCancel,
   onReplyClarification,
+  sourceType = 'voice',
 }: ConfirmCardsProps) {
   const [items, setItems] = useState<any[]>(initialItems);
   const [clarificationReply, setClarificationReply] = useState('');
@@ -117,11 +119,25 @@ export function ConfirmCards({
 
   return (
     <div className="space-y-6 w-full max-w-xl mx-auto animate-in fade-in duration-300">
-      {/* Transcript Header Banner */}
-      <div className="p-4 rounded-2xl border border-brand-500/30 bg-brand-500/10 backdrop-blur-md space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-brand-400">
+      {/* Transcript or Receipt Header Banner */}
+      <div className={`p-4 rounded-2xl border backdrop-blur-md space-y-1.5 ${
+        sourceType === 'receipt'
+          ? 'border-emerald-500/30 bg-emerald-500/10'
+          : 'border-brand-500/30 bg-brand-500/10'
+      }`}>
+        <div className={`flex items-center justify-between text-xs font-bold uppercase tracking-wider ${
+          sourceType === 'receipt' ? 'text-emerald-400' : 'text-brand-400'
+        }`}>
           <span className="flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" /> Heard Transcript
+            {sourceType === 'receipt' ? (
+              <>
+                <Camera className="h-3.5 w-3.5" /> Scanned Receipt
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5" /> Heard Transcript
+              </>
+            )}
           </span>
           <span className="text-[10px] text-slate-400 font-normal">
             {items.length} {items.length === 1 ? 'item' : 'items'} detected
@@ -368,6 +384,31 @@ export function ConfirmCards({
                         onChange={(e) => handleItemChange(index, 'date', e.target.value)}
                         className="bg-slate-950 border-slate-800"
                       />
+                    </div>
+                  )}
+
+                  {/* Line Items Breakdown from Scanned Receipt */}
+                  {item.items_breakdown && item.items_breakdown.length > 0 && (
+                    <div className="pt-3 border-t border-slate-800/80 mt-2 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <span className="flex items-center gap-1.5 text-brand-400">
+                          <Receipt className="h-3.5 w-3.5" /> Itemized Bill Breakdown
+                        </span>
+                        <span>{item.items_breakdown.length} items</span>
+                      </div>
+                      <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-800/60 bg-slate-950/80 p-2.5 space-y-1.5 text-xs">
+                        {item.items_breakdown.map((lineItem: any, lIndex: number) => (
+                          <div key={lIndex} className="flex justify-between items-center text-slate-300">
+                            <span className="truncate pr-2">
+                              {lineItem.quantity > 1 ? `${lineItem.quantity}x ` : ''}
+                              {lineItem.name}
+                            </span>
+                            <span className="font-mono text-emerald-400 shrink-0 font-medium">
+                              {lineItem.price > 0 ? `₹${lineItem.price}` : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </CardContent>

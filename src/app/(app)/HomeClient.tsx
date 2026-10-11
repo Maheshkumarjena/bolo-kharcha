@@ -4,7 +4,7 @@ import React, { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-import { ArrowRight, History } from 'lucide-react';
+import { ArrowRight, History, Camera } from 'lucide-react';
 import { MicRecorder } from '@/components/voice/MicRecorder';
 import { TransactionItem } from '@/components/transactions/TransactionItem';
 import { Toast } from '@/components/ui/toast';
@@ -21,6 +21,11 @@ const ConfirmCards = dynamic(
       </div>
     ),
   },
+);
+
+const ReceiptScannerModal = dynamic(
+  () => import('@/components/receipt/ReceiptScannerModal').then((mod) => mod.ReceiptScannerModal),
+  { ssr: false },
 );
 
 const TransactionDialog = dynamic(
@@ -63,6 +68,15 @@ export function HomeClient({
   const [transcript, setTranscript] = useState<string | null>(null);
   const [parsedItems, setParsedItems] = useState<any[] | null>(null);
   const [needsClarification, setNeedsClarification] = useState<string | null>(null);
+  const [sourceType, setSourceType] = useState<'voice' | 'receipt'>('voice');
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+
+  const handleReceiptScanned = (result: { receipt: any; items: any[]; summary: string }) => {
+    setTranscript(result.summary || `${result.receipt?.merchant} Receipt`);
+    setParsedItems(result.items);
+    setNeedsClarification(null);
+    setSourceType('receipt');
+  };
 
   // Edit & Delete state
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -125,6 +139,7 @@ export function HomeClient({
   };
 
   const handleTranscript = async (spokenText: string) => {
+    setSourceType('voice');
     const categoriesPromise = loadCategories();
     const parsePromise = fetch('/api/voice/parse', {
       method: 'POST',
@@ -266,11 +281,13 @@ export function HomeClient({
           initialItems={parsedItems}
           categories={categories}
           needsClarification={needsClarification}
+          sourceType={sourceType}
           onSaveAll={handleSaveAll}
           onCancel={() => {
             setTranscript(null);
             setParsedItems(null);
             setNeedsClarification(null);
+            setSourceType('voice');
           }}
           onReplyClarification={handleReplyClarification}
         />
@@ -278,17 +295,36 @@ export function HomeClient({
         <div className="space-y-6">
           <div className="space-y-1.5 text-center">
             <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-brand-500/10 text-brand-300 border border-brand-500/20">
-              Voice AI Quick Capture
+              Voice & Vision AI Quick Capture
             </span>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white">
-              Say it. Review it. Done.
+              Say it or Snap it. Done.
             </h2>
             <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-400">
-              Log daily expenses naturally in Hinglish, Hindi, or English.
+              Log daily expenses with voice in Hinglish/Hindi or snap a receipt photo.
             </p>
           </div>
 
-          <MicRecorder onTranscript={handleTranscript} />
+          <div className="space-y-3.5">
+            <MicRecorder onTranscript={handleTranscript} />
+
+            {/* Scan Receipt Action Button */}
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => setIsReceiptModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-2xl border border-slate-800/90 bg-slate-900/80 hover:bg-slate-800/90 hover:border-emerald-500/50 px-4 py-2 text-xs sm:text-sm font-bold text-slate-200 shadow-md backdrop-blur-md transition-all active:scale-95 group"
+              >
+                <div className="h-6 w-6 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Camera className="h-3.5 w-3.5 stroke-[2.5]" />
+                </div>
+                <span>Scan Receipt / Bill</span>
+                <span className="text-[10px] uppercase font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                  AI OCR
+                </span>
+              </button>
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-3 text-left">
             <div className="rounded-2xl border border-slate-800/80 bg-slate-950/60 p-3 sm:p-4 shadow-sm backdrop-blur-md">
@@ -374,6 +410,13 @@ export function HomeClient({
           onClose={() => setToast(null)}
         />
       )}
+
+      {/* Receipt Scanner Modal */}
+      <ReceiptScannerModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        onReceiptScanned={handleReceiptScanned}
+      />
     </div>
   );
 }

@@ -20,10 +20,17 @@ import {
   X,
   Mic,
   Share2,
+  Camera,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { formatINR } from '@/lib/money';
 import { formatFriendlyDate } from '@/lib/dates';
 import { MicRecorder } from '@/components/voice/MicRecorder';
+
+const ReceiptScannerModal = dynamic(
+  () => import('@/components/receipt/ReceiptScannerModal').then((mod) => mod.ReceiptScannerModal),
+  { ssr: false },
+);
 
 interface RoomDetailProps {
   params: { id: string };
@@ -39,6 +46,7 @@ export default function RoomDetailPage({ params }: RoomDetailProps) {
 
   // Add Expense Modal
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [paidBy, setPaidBy] = useState('');
@@ -147,6 +155,16 @@ export default function RoomDetailPage({ params }: RoomDetailProps) {
     setIsAddOpen(true);
   };
 
+  const handleReceiptScanned = (result: { receipt: any; items: any[]; summary: string }) => {
+    const merchantName = result.receipt?.merchant ? `${result.receipt.merchant} Bill` : 'Receipt Bill';
+    setTitle(merchantName);
+    if (result.receipt?.total_amount) {
+      setAmount(String(result.receipt.total_amount));
+    }
+    setErrorMsg(null);
+    setIsAddOpen(true);
+  };
+
   if (loading) {
     return (
       <div className="py-20 flex flex-col items-center justify-center space-y-3 text-slate-500">
@@ -193,6 +211,17 @@ export default function RoomDetailPage({ params }: RoomDetailProps) {
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-slate-400" />}
           </button>
 
+          {/* Scan Bill Button */}
+          <button
+            type="button"
+            onClick={() => setIsReceiptModalOpen(true)}
+            className="px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all shadow-md"
+          >
+            <Camera className="h-3.5 w-3.5 stroke-[2.5]" />
+            <span className="hidden sm:inline">Scan Bill</span>
+            <span className="sm:hidden">Bill</span>
+          </button>
+
           <Button
             onClick={() => {
               setErrorMsg(null);
@@ -205,13 +234,19 @@ export default function RoomDetailPage({ params }: RoomDetailProps) {
         </div>
       </div>
 
-      {/* Voice Quick Capture Chip inside Room */}
+      {/* Voice & Vision Quick Capture Chip inside Room */}
       <div className="p-4 rounded-2xl border border-brand-500/25 bg-slate-950/70 backdrop-blur-md space-y-3 shadow-xl">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-brand-300 flex items-center gap-1.5 uppercase tracking-wider">
-            <Sparkles className="h-3.5 w-3.5" /> Speak Expense in {room.name}
+            <Sparkles className="h-3.5 w-3.5" /> Log in {room.name} with Voice or Bill
           </span>
-          <span className="text-[10px] text-slate-400">e.g. "450 petrol by Rahul"</span>
+          <button
+            type="button"
+            onClick={() => setIsReceiptModalOpen(true)}
+            className="inline-flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 font-bold active:scale-95 transition-all"
+          >
+            <Camera className="h-3.5 w-3.5" /> Snap Bill
+          </button>
         </div>
         <MicRecorder onTranscript={handleVoiceTranscript} />
       </div>
@@ -356,6 +391,16 @@ export default function RoomDetailPage({ params }: RoomDetailProps) {
             </div>
 
             <form onSubmit={handleAddExpense} className="space-y-4">
+              {/* Quick Scan Bill Shortcut */}
+              <button
+                type="button"
+                onClick={() => setIsReceiptModalOpen(true)}
+                className="w-full py-2.5 px-3 rounded-xl border border-dashed border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-98"
+              >
+                <Camera className="h-4 w-4" />
+                <span>Snap Bill Photo to Auto-Fill</span>
+              </button>
+
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">Expense Title / Item</label>
                 <Input
@@ -427,6 +472,13 @@ export default function RoomDetailPage({ params }: RoomDetailProps) {
           </div>
         </div>
       )}
+
+      {/* Receipt Scanner Modal */}
+      <ReceiptScannerModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        onReceiptScanned={handleReceiptScanned}
+      />
     </div>
   );
 }

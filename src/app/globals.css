@@ -96,3 +96,23 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
 }
+
+/* Receipt scanner laser animation */
+@keyframes laserScan {
+  0% {
+    top: 2%;
+    opacity: 0.7;
+  }
+  50% {
+    top: 96%;
+    opacity: 1;
+  }
+  100% {
+    top: 2%;
+    opacity: 0.7;
+  }
+}
+
+.animate-laser-scan {
+  animation: laserScan 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
